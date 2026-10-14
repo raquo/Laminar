@@ -35,8 +35,6 @@ with OwnerNode[Ref] {
     deactivate = dynamicOwner.deactivate
   )
 
-  private var maybeOwnerNode: Option[OwnerNode.Base] = None
-
   /** Note: This can be called even if the owner does not change. */
   override private[laminar] def willSetParent(
     maybeNextParentAndOwner: Option[(ParentNode.Base, OwnerNode.Base)]
@@ -45,7 +43,7 @@ with OwnerNode[Ref] {
     //   while the element is still mounted – that's our current contract.
     // - For all other cases, we call `setPilotOwner` AFTER the node was moved/re-owned,
     //   in `setParent`.
-    // - Note: `setPilotOwner` is no-op if `isSameOwner`.
+    // - Note: `setPilotOwner` is a no-op if the owner does not change.
     if (isUnmounting(maybeNextParentAndOwner)) {
       setPilotOwner(maybeNextParentAndOwner)
     }
@@ -59,7 +57,7 @@ with OwnerNode[Ref] {
   ): Unit = {
     super.setParent(maybeNextParentAndOwner)
     // - This `setPilotOwner` call below handles every owner change that `willSetParent` didn't.
-    // - If `willSetParent` handled it, then `setPilotOwner` sees `isSameOwner` and acts as noop.
+    // - If `willSetParent` handled it, then the owner is already set, and this is a no-op.
     // - For the mounting case, we want the subscriptions to activate and the
     //   mount hooks to run AFTER the node was moved to its new location.
     setPilotOwner(maybeNextParentAndOwner)
@@ -74,30 +72,11 @@ with OwnerNode[Ref] {
   private def setPilotOwner(
     maybeNextParentAndOwner: Option[(ParentNode.Base, OwnerNode.Base)]
   ): Unit = {
-    val isSameOwner = maybeOwnerNode match {
-      case Some(owner) => maybeNextParentAndOwner.exists(_._2 eq owner)
-      case None => maybeNextParentAndOwner.isEmpty
-    }
-    if (!isSameOwner) {
-      maybeOwnerNode = maybeNextParentAndOwner.map(_._2)
-      maybeNextParentAndOwner.fold(
-        ifEmpty = pilotSubscription.clearOwner()
-      ) { nextParentAndOwner =>
-        val nextOwner = nextParentAndOwner._2
-        if (!dynamicOwner.isActive) {
-          // In certain edge cases, our current owner can be active while our pilot is not:
-          // an owner activates its subscriptions one by one, and ours might not have been
-          // reached yet. Detach first, so that `setOwner` does not mistake this for a live
-          // transfer and skip activation.
-          //
-          // See tests in InserterOwnershipSpec:
-          //  - "an item a list takes during activation, from a later sibling, still mounts"
-          //  - "a dynamic inserter a list takes during activation, from a later sibling, still mounts"
-          //  - "an element moved to another mounted element during activation, before its own turn, still mounts"
-          pilotSubscription.clearOwner()
-        }
-        pilotSubscription.setOwner(nextOwner.dynamicOwner)
-      }
+    // Both branches are no-ops if the owner does not change.
+    maybeNextParentAndOwner.fold(
+      ifEmpty = pilotSubscription.clearOwner()
+    ) { nextParentAndOwner =>
+      pilotSubscription.setOwner(nextParentAndOwner._2.dynamicOwner)
     }
   }
 }

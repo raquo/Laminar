@@ -189,7 +189,7 @@ class InserterOwnershipSpec extends UnitSpec {
     }
   }
 
-  // -- Moves during activation --
+  // -- Moves while the owner is activating or deactivating --
 
   it("an item a list takes during activation, from a later sibling, still mounts") {
     val tracker = createEventTracker()
@@ -264,6 +264,34 @@ class InserterOwnershipSpec extends UnitSpec {
     expectNode(div.of(div.of("TARGET", div of "e"), div))
 
     withClue("e follows its new parent's lifecycle:") {
+      unmount()
+      tracker.assertEvents(_.unmounted("e")).clear()
+    }
+  }
+
+  it("an element moved to another mounted element during deactivation, after its own turn, mounts again") {
+    val tracker = createEventTracker()
+    val e = tracker.createDiv("e")
+    tracker.clear()
+    val target = div("TARGET")
+    val host = div(e, onUnmountCallback(_ => target.amend(e)))
+    val t = new Toggle(host, target)
+    mount(t.root)
+    tracker.assertEvents(_.mounted("e")).clear()
+
+    withClue("unmount host: e unmounts with it, then its callback moves e into mounted target:") {
+      t.show.set(false)
+      tracker.assertEvents(
+        _.unmounted("e"),
+        _.mounted("e") // arrived in target
+      ).clear()
+      expectNode(div.of(sentinel, emptyCommentNode, div.of("TARGET", div of "e")))
+    }
+
+    withClue("e follows its new parent's lifecycle:") {
+      t.show.set(true)
+      tracker.assertNoEvents.clear()
+      expectNode(div.of(sentinel, div, div.of("TARGET", div of "e")))
       unmount()
       tracker.assertEvents(_.unmounted("e")).clear()
     }
