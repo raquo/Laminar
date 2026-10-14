@@ -44,7 +44,7 @@ class RootNode(
   /** @return Whether child was successfully mounted */
   def mount(): Boolean = {
     dynamicOwner.activate()
-    DomApi.appendChild(parent = this, child, slotName = ())
+    DomApi.appendChild(parent = this, owner = this, child = child, slotName = ())
   }
 
   /** @return Whether child was successfully unmounted */

@@ -2,7 +2,7 @@ package com.raquo.laminar.tests
 
 import com.raquo.laminar.api.L._
 import com.raquo.laminar.inserters.{DynamicInserter, InsertContext, Inserter, InserterType}
-import com.raquo.laminar.nodes.CommentNode
+import com.raquo.laminar.nodes.SentinelNode
 import com.raquo.laminar.utils.UnitSpec
 
 import scala.scalajs.js
@@ -93,7 +93,7 @@ class InserterInvariantSpec extends UnitSpec {
     val el = div()
     mount(el)
 
-    val sentinelNode = new CommentNode("")
+    val sentinelNode = new SentinelNode
     sentinelNode(el) // append to el
     val ctx = new InsertContext(
       sentinelNode = sentinelNode,
@@ -127,7 +127,11 @@ class InserterInvariantSpec extends UnitSpec {
 
     // No `addToDynamicList` was ever called on `inserter`, so it has no NestedGroup.
     val thrown = intercept[Exception] {
-      inserter.removeFromDynamicList(parent, InsertContext.keepNoItems)
+      inserter.removeFromDynamicList(
+        parent = parent,
+        keepNestedItem = InsertContext.keepNoItems,
+        newKeptItemOwner = parent // N/A in this case, because no items are kept
+      )
     }
     assert(thrown.getMessage.contains("nested group not found"))
   }

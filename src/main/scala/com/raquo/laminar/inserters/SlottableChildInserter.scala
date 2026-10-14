@@ -2,7 +2,7 @@ package com.raquo.laminar.inserters
 
 import com.raquo.laminar.domapi.DomApi
 import com.raquo.laminar.modifiers.RenderableNode
-import com.raquo.laminar.nodes.{ChildNode, ParentNode, ReactiveElement}
+import com.raquo.laminar.nodes.{ChildNode, OwnerNode, ParentNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
 import org.scalajs.dom.Node
 
@@ -50,6 +50,7 @@ with Slottable[SlottableChildInserter] {
   override def apply(element: ReactiveElement.Base): Unit = {
     DomApi.appendChild(
       parent = element,
+      owner = element,
       child = child,
       slotName = slotName
     )
@@ -66,12 +67,14 @@ with Slottable[SlottableChildInserter] {
 
   override private[laminar] def addToDynamicList(
     parent: ReactiveElement.Base,
+    listSentinelNode: SentinelNode,
     afterRef: dom.Node,
     listSlotName: String | Unit
   ): Unit = {
     // Cheap common case: a single static node is its own anchor + end, no sentinel.
     DomApi.insertChildAfter(
       parent = parent,
+      owner = listSentinelNode,
       newChild = child,
       referenceChildRef = afterRef,
       slotName = slotName.orElse(listSlotName) // own slot wins over the destination list's
@@ -80,9 +83,14 @@ with Slottable[SlottableChildInserter] {
 
   override private[laminar] def removeFromDynamicList(
     parent: ReactiveElement.Base,
-    keepNestedItem: dom.Node => Boolean // Unused – no nested items to keep
+    keepNestedItem: dom.Node => Boolean, // Unused – no nested items to keep
+    newKeptItemOwner: OwnerNode.Base // Unused – no kept items
   ): Unit = {
     DomApi.removeChild(parent = parent, child = child)
+  }
+
+  override private[laminar] def transferOwner(owner: OwnerNode.Base): Unit = {
+    child.transferOwner(owner)
   }
 
   override def withSlotName(newSlotName: String): SlottableChildInserter = {

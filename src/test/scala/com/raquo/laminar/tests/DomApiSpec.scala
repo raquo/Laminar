@@ -233,6 +233,7 @@ class DomApiSpec extends UnitSpec {
 
       val inserted = DomApi.insertChildAfter(
         parent = parent,
+        owner = parent,
         newChild = newChild,
         referenceChildRef = referenceChild.ref,
         slotName = noSlot

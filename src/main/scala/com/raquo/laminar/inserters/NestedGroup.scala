@@ -2,47 +2,32 @@ package com.raquo.laminar.inserters
 
 import com.raquo.airstream.ownership._
 import com.raquo.laminar.domapi.DomApi
-import com.raquo.laminar.nodes.{CommentNode, ReactiveElement}
+import com.raquo.laminar.nodes.{ChildNode, OwnerNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
 
 import scala.scalajs.js
 import scala.scalajs.js.|
 
 final class NestedGroup(
-  sentinelNode: CommentNode,
+  sentinelNode: SentinelNode,
   insertFn: (InsertContext, Owner) => Subscription,
 )(
   initialParent: ReactiveElement.Base, // This group can be moved. See `nestedInsertContext.currentParentNode` for current value.
+  initialOwner: OwnerNode.Base,
   initiallyPlaceAfterRefOpt: js.UndefOr[dom.Node], // initial sentinel node mounting point
   initiallyRequiresTrailingSentinel: Boolean, // true if rendering this group nested inside `children <--`
   initialSlotName: String | Unit
 ) {
 
-  private[laminar] lazy val leadingSentinel: CommentNode = sentinelNode
-
-  private lazy val nestedDynamicOwner = new DynamicOwner(() => {
-    throw new Exception(
-      "Attempting to use owner of an unmounted nested inserter in `children <--`."
-    )
-  })
-
-  /** This subscription activates and deactivates this inserter's
-    * subscriptions when mounting and unmounting this element.
-    */
-  private lazy val nestedPilotSubscription = new TransferableSubscription(
-    activate = () => nestedDynamicOwner.activate(),
-    deactivate = () => nestedDynamicOwner.deactivate()
-  )
+  private[laminar] lazy val leadingSentinel: SentinelNode = sentinelNode
 
   // -- Init sequence --
 
-  // #Note: order of operations mirrors that in setParent(Some) of ReactiveElement
-  //  - first, prepare everything, then own the subscription at the end
-
-  // A. Reserve insertion spot
+  // A. Reserve insertion spot. From now on, the sentinel follows `initialOwner`'s lifecycle.
 
   insertOrAppendChild(
     parent = initialParent,
+    owner = initialOwner,
     newChild = leadingSentinel,
     afterRefOpt = initiallyPlaceAfterRefOpt,
     slotName = initialSlotName
@@ -65,16 +50,10 @@ final class NestedGroup(
 
   private val nestedSubscription: DynamicSubscription = {
     DynamicSubscription.unsafe(
-      nestedDynamicOwner,
+      leadingSentinel.dynamicOwner,
       activate = owner => insertFn(nestedInsertContext, owner)
     )
   }
-
-  // C. Wire nesting group lifecycle to follow parent's lifecycle
-
-  nestedPilotSubscription.setOwner(
-    nestedInsertContext.currentParentNode.dynamicOwner
-  )
 
   // --
 
@@ -106,6 +85,7 @@ final class NestedGroup(
     */
   private[laminar] def moveTo(
     newParent: ReactiveElement.Base,
+    newOwner: OwnerNode.Base,
     afterRefOpt: dom.Node | Unit,
     newSlotName: String | Unit,
     insertAsListItem: Boolean
@@ -113,16 +93,21 @@ final class NestedGroup(
     if (insertAsListItem) {
       ensureTrailingSentinel()
     }
+    val nextParentAndOwner = Some((newParent, newOwner))
+    // Unmounting: stop the inner inserter and unmount the content while it's still in place.
+    leadingSentinel.willSetParent(nextParentAndOwner)
     if (newParent eq nestedInsertContext.currentParentNode) {
       moveWithinParent(afterRefOpt, newSlotName)
     } else {
       moveToParent(newParent, afterRefOpt, newSlotName)
     }
+    // Mounting: the inner inserter updates its content in its new place, then it mounts.
+    leadingSentinel.setParent(nextParentAndOwner)
   }
 
-  /** Reposition this group's span within its current parent. The Laminar parent (and so,
-    * the dynamic owner) of the group and its content does not change, so this is a raw DOM
-    * move: there is no lifecycle to update.
+  /** Reposition this group's span within its current parent. The parent of the group's nodes
+    * and the owner of its content don't change, so this is a raw DOM move. (The owner of the
+    * group itself is updated by [[moveTo]].)
     */
   private def moveWithinParent(
     afterRefOpt: dom.Node | Unit,
@@ -149,8 +134,9 @@ final class NestedGroup(
     applySlot(newSlotName)
   }
 
-  /** Move this whole group (its content AND its lifecycle ownership) to a new parent,
-    * seamlessly transferring its contents and subscriptions.
+  /** Move this whole group to a new parent. Its content stays owned by our sentinel, so this
+    * only updates the DOM, the content's parent, and slots. (The owner of the group itself is
+    * updated by [[moveTo]].)
     */
   private def moveToParent(
     newParent: ReactiveElement.Base,
@@ -158,33 +144,31 @@ final class NestedGroup(
     newSlotName: String | Unit
   ): Unit = {
 
-    // Transfer lifecycle ownership BEFORE moving the content:
-    //  - Within the new parent's dynamic owner, this group's pilot subscription must precede
-    //    those of its content (as it does when the group is created there), so that
-    //    on activation, the inner inserter updates its content before that content mounts.
-    //  - If this activates the group, the inner inserter updates its content while it's still
-    //    in the old (inactive) parent, so no stale content ever mounts in the new parent.
-    //  - If this deactivates the group, the inner inserter stops before its content unmounts,
-    //    mirroring `removeFromParent`.
-    // Live transfers (active to active) are seamless, without re-mounting.
-    nestedPilotSubscription.setOwner(newParent.dynamicOwner)
-
     // Compile a list of inserters matching the actual nodes in the DOM.
     // We want to move actual de-facto DOM content, without re-stealing anything.
-    // #Note: this must be done AFTER the pilot transfer above, which can update the content.
     val contentInserters = nestedInsertContext.currentContentInsertersFromDom
 
-    // Move the leading and trailing sentinels to the new place.
-    insertOrAppendChild(
-      parent = newParent,
-      newChild = leadingSentinel,
-      afterRefOpt = afterRefOpt,
-      slotName = newSlotName
-    )
+    // Move the leading sentinel raw: its parent and owner are set by `moveTo`.
+    val maybeDomError = afterRefOpt.fold(
+      ifEmpty = {
+        DomApi.raw.appendChild(
+          parent = newParent.ref,
+          child = leadingSentinel.ref
+        )
+      }
+    ) { afterRef =>
+      DomApi.raw.insertAfter(
+        parent = newParent.ref,
+        newChild = leadingSentinel.ref,
+        referenceChild = afterRef
+      )
+    }
+    maybeDomError.foreach(DomApi.maybeReportDomError)
 
     nestedInsertContext.trailingSentinelNodeOpt.foreach { trailingSentinel =>
       DomApi.insertChildAfter(
         parent = newParent,
+        owner = leadingSentinel,
         newChild = trailingSentinel,
         referenceChildRef = leadingSentinel.ref,
         slotName = newSlotName
@@ -195,7 +179,12 @@ final class NestedGroup(
     var lastRef: dom.Node = leadingSentinel.ref
     contentInserters.forEach { inserter =>
       // Note: this calls `moveTo` internally if this nested inserter is dynamic.
-      inserter.addToDynamicList(newParent, afterRef = lastRef, newSlotName)
+      inserter.addToDynamicList(
+        parent = newParent,
+        listSentinelNode = leadingSentinel,
+        afterRef = lastRef,
+        listSlotName = newSlotName
+      )
       lastRef = inserter.lastNode
     }
 
@@ -215,15 +204,16 @@ final class NestedGroup(
     nestedInsertContext.setCurrentSlotName(newSlotName)
   }
 
-  /** @param keepItem Content items to leave in the parent's DOM – see
-    *                 [[InsertContext.removeContentMapNodesFromDom]].
+  /** @param keepItem         Content items to leave in the parent's DOM – see
+    *                         [[InsertContext.removeContentMapNodesFromDom]]
+    * @param newKeptItemOwner The owner to transfer keepItem-s to, so that their
+    *                         subscriptions survive the removal from this group.
     */
-  private[laminar] def removeFromParent(keepItem: dom.Node => Boolean): Unit = {
-    // #Note: order of operations mirrors that in willSetParent(None) of ReactiveElement
-    //  - first, disown the subscription, then, update the DOM.
-
-    // D. Disconnect subscription first (kills the inner inserter's subscription if active).
-    nestedPilotSubscription.clearOwner()
+  private[laminar] def removeFromParent(
+    keepItem: dom.Node => Boolean,
+    newKeptItemOwner: OwnerNode.Base
+  ): Unit = {
+    // Stop the inner inserter first, so it can't react to its content's teardown.
     nestedSubscription.kill()
 
     // Then remove the inner inserter's content from the DOM (whatever shape it took –
@@ -234,11 +224,13 @@ final class NestedGroup(
     nestedInsertContext.clearPreviousInserterContent(
       replaceContentMapWithSingleNode = js.undefined,
       nextInserterType = js.undefined,
-      keepItem = keepItem
+      keepItem = keepItem,
+      newKeptItemOwner = newKeptItemOwner
     )
 
-    // A. Remove the sentinel nodes from the parent DOM. Use the CURRENT parent
-    //    (the group may have been moved to a different list since it was created).
+    // Remove the sentinel nodes from the parent DOM. Use the CURRENT parent (the group may
+    // have been moved to a different list since it was created). Removing the leading
+    // sentinel unmounts it, but there is nothing left in its owner by now.
     val currentParent = nestedInsertContext.currentParentNode
     DomApi.removeChild(parent = currentParent, child = nestedInsertContext.sentinelNode)
     nestedInsertContext.trailingSentinelNodeOpt.foreach { trailingSentinel =>
@@ -248,7 +240,8 @@ final class NestedGroup(
 
   private def insertOrAppendChild(
     parent: ReactiveElement.Base,
-    newChild: CommentNode,
+    owner: OwnerNode.Base,
+    newChild: ChildNode.Base,
     afterRefOpt: dom.Node | Unit,
     slotName: String | Unit
   ): Unit = {
@@ -256,6 +249,7 @@ final class NestedGroup(
       ifEmpty = {
         DomApi.appendChild(
           parent = parent,
+          owner = owner,
           child = newChild,
           slotName = slotName
         )
@@ -263,6 +257,7 @@ final class NestedGroup(
     ) { afterRef =>
       DomApi.insertChildAfter(
         parent = parent,
+        owner = owner,
         newChild = newChild,
         referenceChildRef = afterRef,
         slotName = slotName

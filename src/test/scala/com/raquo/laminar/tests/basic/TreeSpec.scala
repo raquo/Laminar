@@ -41,8 +41,8 @@ class TreeSpec extends UnitSpec {
     DomApi.raw.isDescendantOf(node = el0.ref, ancestor = otherRootNode.ref) shouldBe false
     DomApi.raw.isDescendantOf(node = el0.ref, ancestor = otherEl.ref) shouldBe false
 
-    DomApi.appendChild(parent = el0, child = el10, noSlot)
-    DomApi.appendChild(parent = el0, child = el11, noSlot)
+    DomApi.appendChild(parent = el0, owner = el0, child = el10, slotName = noSlot)
+    DomApi.appendChild(parent = el0, owner = el0, child = el11, slotName = noSlot)
 
     DomApi.raw.isDescendantOf(node = el10.ref, ancestor = rootNode.ref) shouldBe true
     DomApi.raw.isDescendantOf(node = el11.ref, ancestor = rootNode.ref) shouldBe true
@@ -53,7 +53,7 @@ class TreeSpec extends UnitSpec {
     DomApi.raw.isDescendantOf(node = el11.ref, ancestor = otherRootNode.ref) shouldBe false
     DomApi.raw.isDescendantOf(node = el11.ref, ancestor = otherEl.ref) shouldBe false
 
-    DomApi.appendChild(parent = el10, child = el2, noSlot)
+    DomApi.appendChild(parent = el10, owner = el10, child = el2, slotName = noSlot)
 
     DomApi.raw.isDescendantOf(node = el2.ref, rootNode.ref) shouldBe true
     DomApi.raw.isDescendantOf(node = el2.ref, el0.ref) shouldBe true
@@ -63,7 +63,7 @@ class TreeSpec extends UnitSpec {
     DomApi.raw.isDescendantOf(node = el2.ref, otherRootNode.ref) shouldBe false
     DomApi.raw.isDescendantOf(node = el2.ref, otherEl.ref) shouldBe false
 
-    DomApi.appendChild(parent = el2, child = el3, noSlot)
+    DomApi.appendChild(parent = el2, owner = el2, child = el3, slotName = noSlot)
 
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = rootNode.ref) shouldBe true
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = el0.ref) shouldBe true
@@ -73,7 +73,7 @@ class TreeSpec extends UnitSpec {
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = otherRootNode.ref) shouldBe false
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = otherEl.ref) shouldBe false
 
-    DomApi.insertChildAtIndex(parent = elx, child = el3, index = 0, noSlot)
+    DomApi.insertChildAtIndex(parent = elx, owner = elx, child = el3, index = 0, slotName = noSlot)
 
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = elx.ref) shouldBe true
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = rootNode.ref) shouldBe false
@@ -83,7 +83,7 @@ class TreeSpec extends UnitSpec {
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = otherRootNode.ref) shouldBe false
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = otherEl.ref) shouldBe false
 
-    DomApi.insertChildAtIndex(parent = el10, child = el3, index = 0, noSlot)
+    DomApi.insertChildAtIndex(parent = el10, owner = el10, child = el3, index = 0, slotName = noSlot)
 
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = rootNode.ref) shouldBe true
     DomApi.raw.isDescendantOf(node = el3.ref, ancestor = el0.ref) shouldBe true
@@ -105,7 +105,7 @@ class TreeSpec extends UnitSpec {
     DomApi.raw.isDescendantOf(node = el10.ref, dom.document) shouldBe false
     DomApi.raw.isDescendantOf(node = el2.ref, dom.document) shouldBe false
 
-    DomApi.appendChild(parent = el0, child = el10, noSlot)
+    DomApi.appendChild(parent = el0, owner = el0, child = el10, slotName = noSlot)
 
     DomApi.raw.isDescendantOf(node = el10.ref, dom.document) shouldBe false
 
@@ -122,7 +122,7 @@ class TreeSpec extends UnitSpec {
     DomApi.raw.isDescendantOf(node = el10.ref, dom.document) shouldBe false
     DomApi.raw.isDescendantOf(node = el2.ref, dom.document) shouldBe true
 
-    DomApi.appendChild(parent = el2, child = el0, noSlot)
+    DomApi.appendChild(parent = el2, owner = el2, child = el0, slotName = noSlot)
 
     DomApi.raw.isDescendantOf(node = el0.ref, dom.document) shouldBe true
     DomApi.raw.isDescendantOf(node = el10.ref, dom.document) shouldBe true

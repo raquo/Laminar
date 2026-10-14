@@ -3,7 +3,7 @@ package com.raquo.laminar.inserters
 import com.raquo.airstream.ownership.{Owner, Subscription}
 import com.raquo.ew
 import com.raquo.laminar.modifiers.Modifier
-import com.raquo.laminar.nodes.{ChildNode, CommentNode, ParentNode, ReactiveElement}
+import com.raquo.laminar.nodes.{ChildNode, OwnerNode, ParentNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -57,11 +57,13 @@ trait DiffableInserter extends Inserter {
     *
     * Should be paired with [[removeFromDynamicList]].
     *
-    * @param afterRef the raw DOM node under `parent` after which this inserter's nodes
-    *                 should be inserted.
+    * @param listSentinelNode the node whose lifecycle this item will follow – the list's sentinel.
+    * @param afterRef         the raw DOM node under `parent` after which this inserter's nodes
+    *                         should be inserted.
     */
   private[laminar] def addToDynamicList(
     parent: ReactiveElement.Base,
+    listSentinelNode: SentinelNode,
     afterRef: dom.Node,
     listSlotName: String | Unit
   ): Unit
@@ -73,15 +75,22 @@ trait DiffableInserter extends Inserter {
     * Pre-requisite: you must have called [[addToDynamicList]]
     *                with the same parent before calling this.
     *
-    * @param keepNestedItem Items nested INSIDE this inserter that must be left in place
-    *                       rather than removed – see [[InsertContext.removeContentMapNodesFromDom]].
-    *                       #Warning: The caller is responsible for checking whether THIS
-    *                        inserter's own `stableFirstNode` against `keepItem`.
+    * @param keepNestedItem   Items nested INSIDE this inserter that must be left in place
+    *                         rather than removed – see [[InsertContext.removeContentMapNodesFromDom]].
+    *                         #Warning: The caller is responsible for checking whether THIS
+    *                          inserter's own `stableFirstNode` against `keepItem`.
+    * @param newKeptItemOwner The owner to transfer the kept nested items to.
     */
   private[laminar] def removeFromDynamicList(
     parent: ReactiveElement.Base,
-    keepNestedItem: dom.Node => Boolean
+    keepNestedItem: dom.Node => Boolean,
+    newKeptItemOwner: OwnerNode.Base
   ): Unit
+
+  /** Make this item follow `owner`'s lifecycle, without moving it in the DOM.
+    * Pre-requisite: this item is placed somewhere.
+    */
+  private[laminar] def transferOwner(owner: OwnerNode.Base): Unit
 
   /** Applies to the element(s) currently in this inserter.
     *
@@ -201,6 +210,7 @@ class DynamicInserter(
           insertFn = insertFn
         )(
           initialParent = element,
+          initialOwner = element,
           initiallyPlaceAfterRefOpt = afterRefOpt,
           initiallyRequiresTrailingSentinel = false, // trailing sentinel is not needed until/unless we move this inserter into `children <--` – call .forceTrailingSentinel() then.
           initialSlotName = slotName // as-is, because a plain `element` parent adds no slot
@@ -212,6 +222,7 @@ class DynamicInserter(
       // seamlessly (no re-mounting).
       group.moveTo(
         newParent = element,
+        newOwner = element,
         afterRefOpt = afterRefOpt,
         newSlotName = slotName, // as-is, because a plain `element` parent adds no slot
         insertAsListItem = false
@@ -235,7 +246,7 @@ class DynamicInserter(
 
   private var nestedGroupOpt: js.UndefOr[NestedGroup] = js.undefined
 
-  private val sentinelNode: CommentNode = new CommentNode("")
+  private val sentinelNode: SentinelNode = new SentinelNode
 
   override private[laminar] val stableFirstNode: dom.Node = sentinelNode.ref
 
@@ -247,6 +258,7 @@ class DynamicInserter(
 
   override private[laminar] def addToDynamicList(
     parent: ReactiveElement.Base,
+    listSentinelNode: SentinelNode,
     afterRef: dom.Node,
     listSlotName: String | Unit
   ): Unit = {
@@ -262,6 +274,7 @@ class DynamicInserter(
           insertFn = insertFn
         )(
           initialParent = parent,
+          initialOwner = listSentinelNode,
           initiallyPlaceAfterRefOpt = afterRef,
           initiallyRequiresTrailingSentinel = true, // required for nested inserters
           initialSlotName = newSlotName
@@ -278,6 +291,7 @@ class DynamicInserter(
       //       the inserter now.
       group.moveTo(
         newParent = parent,
+        newOwner = listSentinelNode,
         afterRefOpt = afterRef,
         newSlotName = newSlotName,
         insertAsListItem = true // ensures trailig sentinel
@@ -285,16 +299,21 @@ class DynamicInserter(
     }
   }
 
+  override private[laminar] def transferOwner(owner: OwnerNode.Base): Unit = {
+    nestedGroupOpt.foreach(_.leadingSentinel.transferOwner(owner))
+  }
+
   override private[laminar] def removeFromDynamicList(
     parent: ReactiveElement.Base,
-    keepNestedItem: dom.Node => Boolean
+    keepNestedItem: dom.Node => Boolean,
+    newKeptItemOwner: OwnerNode.Base
   ): Unit = {
     val group = nestedGroupOpt.getOrElse(
       throw new Exception("Can not removeFromDynamicList: nested group not found (addToDynamicList was not called first). This is a bug in Laminar.")
     )
     if (group.leadingSentinel.ref.parentNode == parent.ref) {
       // This list still hosts the group's span – a genuine removal – #Note: probably – see below
-      group.removeFromParent(keepNestedItem)
+      group.removeFromParent(keepNestedItem, newKeptItemOwner)
       nestedGroupOpt = js.undefined
     } else {
       // The group was already moved to a different parent, stolen by its new host, so there is

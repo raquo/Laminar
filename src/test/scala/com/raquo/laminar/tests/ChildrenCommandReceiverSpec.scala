@@ -436,7 +436,7 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
       mount(el)
 
       // Drive the command inserter over a hand-built context so we can inspect its contentMap.
-      val ctx = InsertContext.reserveSpotContext(el)
+      val ctx = InsertContext.reserveSpotContext(parentNode = el, ownerNode = el)
       val inserter = (children.command <-- commandBus.events).asInstanceOf[DynamicInserter]
       inserter.renderIntoSharedContext(ctx, owner)
 
@@ -455,7 +455,7 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
         commandBus.writer.onNext(Append(span1))
         assert(ctx.contentMap.has(span1.ref))
         // Steal span1 into another parent, so replaceChild can no longer find it here.
-        DomApi.appendChild(parent = otherParent, child = span1, slotName = ())
+        DomApi.appendChild(parent = otherParent, owner = otherParent, child = span1, slotName = ())
         commandBus.writer.onNext(Replace(span1, span2))
         expectNode(el.ref, div of (sentinel, span of text0, sentinel))
         assert(!ctx.contentMap.has(span2.ref)) // never inserted -> never tracked
@@ -468,7 +468,7 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
         commandBus.writer.onNext(Append(span3))
         assert(ctx.contentMap.has(span3.ref))
         // Steal span3 away; the Remove below then no-ops in the DOM.
-        DomApi.appendChild(parent = otherParent, child = span3, slotName = ())
+        DomApi.appendChild(parent = otherParent, owner = otherParent, child = span3, slotName = ())
         commandBus.writer.onNext(Remove(span3))
         assert(!ctx.contentMap.has(span3.ref)) // no longer ours -> dropped
         assert(span3.ref.parentNode == otherParent.ref) // thief undisturbed

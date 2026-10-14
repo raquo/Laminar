@@ -96,36 +96,44 @@ trait MountHooks {
       var ignoreNextActivation = ignoreAlreadyMounted && ReactiveElement.isActive(element)
       // Position is reserved synchronously (so content lands where expected);
       // only the insertion itself waits until the element is ready.
-      val lockedInsertContext = InsertContext.reserveSpotContext(parentNode = element)
-      ReactiveElement.bindSubscriptionUnsafe(element) { mountContext =>
-        /** guards the (possibly async) wait – see [[onMountUnmountCallbackWithState]] */
-        var awaitingReadyState = false
-        var inserterSubOpt: Option[Subscription] = None
-        if (ignoreNextActivation) {
-          ignoreNextActivation = false
-        } else {
-          awaitingReadyState = true
-          DomApi.whenElementReady(element) { () =>
-            if (awaitingReadyState && ReactiveElement.isActive(element)) {
-              awaitingReadyState = false
-              inserterSubOpt = fn(mountContext).renderOnMount(
-                context = lockedInsertContext,
-                owner = mountContext.owner
-              )
+      val lockedInsertContext = InsertContext.reserveSpotContext(
+        parentNode = element,
+        ownerNode = element
+      )
+      // First in the sentinel's owner, so it re-renders before the retained content mounts.
+      DynamicSubscription.unsafe(
+        dynamicOwner = lockedInsertContext.sentinelNode.dynamicOwner,
+        activate = owner => {
+          val mountContext = new MountContext[El](element, owner)
+          /** guards the (possibly async) wait – see [[onMountUnmountCallbackWithState]] */
+          var awaitingReadyState = false
+          var inserterSubOpt: Option[Subscription] = None
+          if (ignoreNextActivation) {
+            ignoreNextActivation = false
+          } else {
+            awaitingReadyState = true
+            DomApi.whenElementReady(element) { () =>
+              if (awaitingReadyState && ReactiveElement.isActive(element)) {
+                awaitingReadyState = false
+                inserterSubOpt = fn(mountContext).renderOnMount(
+                  context = lockedInsertContext,
+                  owner = mountContext.owner
+                )
+              }
             }
           }
+          // #Note: We're using this inside `bindSubscriptionUnsafe`,
+          //  so this subscription must not be killed externally!
+          new Subscription(
+            owner = mountContext.owner,
+            cleanup = () => {
+              awaitingReadyState = false
+              inserterSubOpt.foreach(_.kill())
+              inserterSubOpt = None
+            }
+          )
         }
-        // #Note: We're using this inside `bindSubscriptionUnsafe`,
-        //  so this subscription must not be killed externally!
-        new Subscription(
-          mountContext.owner,
-          cleanup = () => {
-            awaitingReadyState = false
-            inserterSubOpt.foreach(_.kill())
-            inserterSubOpt = None
-          }
-        )
-      }
+      )
     }
   }
 

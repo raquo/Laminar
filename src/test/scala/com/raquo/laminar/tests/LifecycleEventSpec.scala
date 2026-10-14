@@ -122,15 +122,15 @@ class LifecycleEventSpec extends UnitSpec {
 
     val testCases = Seq(
       TestCase(
-        child => DomApi.appendChild(parent = parent1, child, noSlot),
+        child => DomApi.appendChild(parent = parent1, owner = parent1, child = child, slotName = noSlot),
         expectedLifecycleEvents = Seq(NodeDidMount)
       ),
       TestCase(
-        child => DomApi.appendChild(parent = parent1, child, noSlot),
+        child => DomApi.appendChild(parent = parent1, owner = parent1, child = child, slotName = noSlot),
         expectedLifecycleEvents = Seq()
       ),
       TestCase(
-        child => DomApi.insertChildAtIndex(parent = parent2, child, index = 1, noSlot),
+        child => DomApi.insertChildAtIndex(parent = parent2, owner = parent2, child = child, index = 1, slotName = noSlot),
         expectedLifecycleEvents = Seq()
       ),
       TestCase(
@@ -140,11 +140,11 @@ class LifecycleEventSpec extends UnitSpec {
         )
       ),
       TestCase(
-        child => DomApi.appendChild(parent = parent2, child, noSlot),
+        child => DomApi.appendChild(parent = parent2, owner = parent2, child = child, slotName = noSlot),
         expectedLifecycleEvents = Seq(NodeDidMount)
       ),
       TestCase(
-        child => DomApi.replaceChild(parent = parent2, oldChild = child, newChild = otherChild, noSlot),
+        child => DomApi.replaceChild(parent = parent2, owner = parent2, oldChild = child, newChild = otherChild, slotName = noSlot),
         expectedLifecycleEvents = Seq(
           NodeWillUnmount
         )
@@ -211,8 +211,8 @@ class LifecycleEventSpec extends UnitSpec {
       }
     }
 
-    DomApi.appendChild(parent = parent1, child = child1, noSlot)
-    DomApi.appendChild(parent = parent2, child = child2, noSlot)
+    DomApi.appendChild(parent = parent1, owner = parent1, child = child1, slotName = noSlot)
+    DomApi.appendChild(parent = parent2, owner = parent2, child = child2, slotName = noSlot)
 
     subscribeToEvents(child1)
 
@@ -241,7 +241,7 @@ class LifecycleEventSpec extends UnitSpec {
       Nil
     )
 
-    DomApi.appendChild(parent = parent3, child = child3, noSlot)
+    DomApi.appendChild(parent = parent3, owner = parent3, child = child3, slotName = noSlot)
 
     expectNewEvents(
       "child3 was added to a mounted parent3",
@@ -250,35 +250,35 @@ class LifecycleEventSpec extends UnitSpec {
 
     subscribeToEvents(parent4)
     subscribeToEvents(child4)
-    DomApi.appendChild(parent = parent4, child = child4, noSlot)
+    DomApi.appendChild(parent = parent4, owner = parent4, child = child4, slotName = noSlot)
 
     expectNewEvents(
       "child4 was added to unmounted parent4",
       Nil
     )
 
-    DomApi.appendChild(parent = grandParent, child = parent4, noSlot)
+    DomApi.appendChild(parent = grandParent, owner = grandParent, child = parent4, slotName = noSlot)
 
     expectNewEvents(
       "parent4 was mounted",
       Seq((parent4, NodeDidMount), (child4, NodeDidMount)) // @TODO[Docs] Document: the same mount event is propagated to listeners in the order in which the listeners subscribed
     )
 
-    DomApi.appendChild(parent = parent3, child = child4, noSlot)
+    DomApi.appendChild(parent = parent3, owner = parent3, child = child4, slotName = noSlot)
 
     expectNewEvents(
       "child4 was moved to parent3 which is also mounted",
       Nil
     )
 
-    DomApi.appendChild(parent = parent5, child = child4, noSlot)
+    DomApi.appendChild(parent = parent5, owner = parent5, child = child4, slotName = noSlot)
 
     expectNewEvents(
       "child4 was moved to parent5 which is unmounted",
       Seq((child4, NodeWillUnmount))
     )
 
-    DomApi.appendChild(parent = parent5, child = parent2, noSlot)
+    DomApi.appendChild(parent = parent5, owner = parent5, child = parent2, slotName = noSlot)
 
     expectNewEvents(
       "parent2 was moved into parent5 which is unmounted",
@@ -292,7 +292,7 @@ class LifecycleEventSpec extends UnitSpec {
       Nil
     )
 
-    DomApi.appendChild(parent = parent5, child = parent3, noSlot)
+    DomApi.appendChild(parent = parent5, owner = parent5, child = parent3, slotName = noSlot)
 
     expectNewEvents(
       "parent3 was moved into parent5 which is unmounted",

@@ -41,7 +41,9 @@ object ChildrenCommandInserter {
           //    so clearing it is the only consistent strategy.
           ctx.clearPreviousInserterContent(
             replaceContentMapWithSingleNode = js.undefined,
-            nextInserterType = InserterType.ChildrenCommandType
+            nextInserterType = InserterType.ChildrenCommandType,
+            keepItem = InsertContext.keepNoItems,
+            newKeptItemOwner = ctx.sentinelNode
           )
         }
         commands.foreach { command =>
@@ -66,6 +68,7 @@ object ChildrenCommandInserter {
         if (
           DomApi.insertChildBefore(
             parent = ctx.currentParentNode,
+            owner = ctx.sentinelNode,
             newChild = node,
             referenceChildRef = ctx.trailingSentinelNodeOpt.get.ref,
             slotName = ctx.currentSlotName
@@ -82,6 +85,7 @@ object ChildrenCommandInserter {
         if (
           DomApi.insertChildAfter(
             parent = ctx.currentParentNode,
+            owner = ctx.sentinelNode,
             newChild = node,
             referenceChildRef = ctx.sentinelNode.ref,
             slotName = ctx.currentSlotName
@@ -122,6 +126,7 @@ object ChildrenCommandInserter {
         if (
           DomApi.insertChildBefore(
             parent = ctx.currentParentNode,
+            owner = ctx.sentinelNode,
             newChild = node,
             referenceChildRef = referenceRef,
             slotName = ctx.currentSlotName
@@ -143,6 +148,7 @@ object ChildrenCommandInserter {
         if (
           DomApi.replaceChild(
             parent = ctx.currentParentNode,
+            owner = ctx.sentinelNode,
             oldChild = oldNode,
             newChild = newNode,
             slotName = ctx.currentSlotName
@@ -159,7 +165,10 @@ object ChildrenCommandInserter {
         }
 
       case CollectionCommand.RemoveAll =>
-        ctx.removeContentMapNodesFromDom(keepItem = InsertContext.keepNoItems)
+        ctx.removeContentMapNodesFromDom(
+          keepItem = InsertContext.keepNoItems,
+          newKeptItemOwner = ctx.sentinelNode
+        )
         ctx.contentMap.clear()
 
       case CollectionCommand.ReplaceAll(newNodes, minimizeDiff) =>
@@ -175,13 +184,17 @@ object ChildrenCommandInserter {
     newNodes: collection.immutable.Seq[ChildNode.Base],
     ctx: InsertContext
   ): Unit = {
-    ctx.removeContentMapNodesFromDom(keepItem = InsertContext.keepNoItems)
+    ctx.removeContentMapNodesFromDom(
+      keepItem = InsertContext.keepNoItems,
+      newKeptItemOwner = ctx.sentinelNode
+    )
     ctx.contentMap.clear()
     val trailingSentinelRef = ctx.trailingSentinelNodeOpt.get.ref
     newNodes.foreach { node =>
       if (
         DomApi.insertChildBefore(
           parent = ctx.currentParentNode,
+          owner = ctx.sentinelNode,
           newChild = node,
           referenceChildRef = trailingSentinelRef,
           slotName = ctx.currentSlotName
@@ -201,7 +214,10 @@ object ChildrenCommandInserter {
   ): Unit = {
     val newNodeRefs = JsSet.empty[dom.Node]
     newNodes.foreach(node => newNodeRefs.add(node.ref))
-    ctx.removeContentMapNodesFromDom(keepItem = newNodeRefs.has)
+    ctx.removeContentMapNodesFromDom(
+      keepItem = newNodeRefs.has,
+      newKeptItemOwner = ctx.sentinelNode
+    )
     ctx.contentMap.clear()
     // Place the nodes in order. Kept nodes that are already in the right place stay put.
     var afterRef: dom.Node = ctx.sentinelNode.ref
@@ -215,6 +231,7 @@ object ChildrenCommandInserter {
       } else {
         DomApi.insertChildAfter(
           parent = ctx.currentParentNode,
+          owner = ctx.sentinelNode,
           newChild = node,
           referenceChildRef = afterRef,
           slotName = ctx.currentSlotName

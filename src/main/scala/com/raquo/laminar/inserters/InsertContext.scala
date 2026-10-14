@@ -1,9 +1,8 @@
 package com.raquo.laminar.inserters
 
-import com.raquo.airstream.core.AirstreamError
 import com.raquo.ew.{JsArray, JsMap}
 import com.raquo.laminar.domapi.DomApi
-import com.raquo.laminar.nodes.{ChildNode, CommentNode, ReactiveElement}
+import com.raquo.laminar.nodes._
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -51,7 +50,7 @@ import scala.scalajs.js.|
   *                              another, or externally remove elements an inserter added.
   */
 final class InsertContext(
-  val sentinelNode: CommentNode,
+  val sentinelNode: SentinelNode,
   initialParentNode: ReactiveElement.Base,
   initialSlotName: String | Unit
 ) {
@@ -170,6 +169,7 @@ final class InsertContext(
       val trailingSentinel = new CommentNode("")
       DomApi.insertChildAfter(
         parent = currentParentNode,
+        owner = sentinelNode,
         newChild = trailingSentinel,
         referenceChildRef = lastNodeInDom,
         slotName = () // comment nodes are never slotted
@@ -184,18 +184,22 @@ final class InsertContext(
     *            If specified, will ensure that the resulting contentMap has this node.
     *            If specified, will prevent this node from being removed from the DOM
     *            (even if it's nested in a dynamic item), but will NOT add it to the DOM.
-    * @param keepItem Items to leave in the DOM – see [[removeContentMapNodesFromDom]].
+    * @param keepItem         Items to leave in the DOM – see [[removeContentMapNodesFromDom]].
+    * @param newKeptItemOwner New owner of the kept items – see [[removeContentMapNodesFromDom]].
     */
   def clearPreviousInserterContent(
     replaceContentMapWithSingleNode: js.UndefOr[ChildNode.Base],
     nextInserterType: js.UndefOr[InserterType],
-    keepItem: dom.Node => Boolean = InsertContext.keepNoItems
+    keepItem: dom.Node => Boolean,
+    newKeptItemOwner: OwnerNode.Base
   ): Unit = {
     // Remove from the DOM any old nodes that shouldn't be retained.
     removeContentMapNodesFromDom(
-      keepItem = replaceContentMapWithSingleNode.fold(keepItem) { singleNode =>
-        ref => (ref eq singleNode.ref) || keepItem(ref)
-      }
+      keepItem = replaceContentMapWithSingleNode.fold(keepItem) {
+        singleNode =>
+          ref => (ref eq singleNode.ref) || keepItem(ref)
+      },
+      newKeptItemOwner = newKeptItemOwner
     )
 
     // Update the context to match the DOM state
@@ -228,18 +232,22 @@ final class InsertContext(
     *
     * `keepItem` is also applied recursively inside the removed dynamic items: a kept item is
     * left in place under the same parent (a dynamic inserter with its whole span and live
-    * subscription), even if the nested group that contained it is torn down. It never loses
-    * its parent, so it's not unmounted. This lets the caller re-insert it seamlessly.
+    * subscription), even if the nested group that contained it is torn down. It's transferred
+    * to `newKeptItemOwner` before that happens, so it's not unmounted. This lets the caller
+    * re-insert it seamlessly.
+    *
+    * @param newKeptItemOwner Typically the caller's own [[sentinelNode]], since that's where
+    *                         the caller is going to place the kept items.
     *
     * #Warning: The caller must promptly place every kept item into the DOM where it belongs,
     *  and track it there. A kept item is left where it was, untracked by this context – and
     *  if it came from inside a removed nested group, it's untracked by anyone.
     *
     * Where the walk stops depends on whether we have a [[_trailingSentinelNodeOpt]]:
-    *  - With one (a `children <--` or `children.command <--` span), it marks the definite
-    *    end of our content, so we walk right up to it and REPORT any node in between that we
-    *    don't recognize – we allow external removals from our span, but not external
-    *    insertions into it.
+    *  - With one (`children <--` / `children.command <--`), it marks the definite end of our
+    *    content, so we walk right up to it and REPORT any node in between that we don't
+    *    recognize – we allow external removals from our span, but not external insertions
+    *    into it.
     *  - Without one (`child <--` / `text <--`), our span has no end marker, so the first
     *    untracked node is simply the next sibling after our content, and we stop there
     *    quietly (we can't tell an intruder from a legitimate following sibling).
@@ -251,7 +259,8 @@ final class InsertContext(
     * #Note: this does NOT update [[contentMap]] to match the new DOM.
     */
   def removeContentMapNodesFromDom(
-    keepItem: dom.Node => Boolean
+    keepItem: dom.Node => Boolean,
+    newKeptItemOwner: OwnerNode.Base
   ): Unit = {
     val hasTrailingSentinel = _trailingSentinelNodeOpt.nonEmpty
     var maybeRef = sentinelNode.ref.nextSibling
@@ -264,7 +273,13 @@ final class InsertContext(
       } else if (keepItem(childRef)) {
         // An item we're keeping. Leave it in place, step over it (in one go, if it's a nested
         // inserter's span), and keep clearing whatever old content sits after it.
-        maybeRef = contentMap.get(childRef).fold(childRef.nextSibling)(_.lastNode.nextSibling)
+        maybeRef = contentMap
+          .get(childRef)
+          .fold(childRef.nextSibling) { inserter =>
+            // Kept items must survive the removal of any nested group around them.
+            inserter.transferOwner(newKeptItemOwner)
+            inserter.lastNode.nextSibling
+          }
       } else {
         contentMap.get(childRef).fold {
           if (hasTrailingSentinel) {
@@ -285,7 +300,7 @@ final class InsertContext(
           // so a multi-node span (e.g. a nested group) is stepped over in one go.
           val nextRef = inserter.lastNode.nextSibling
           // @Note: DOM update
-          inserter.removeFromDynamicList(currentParentNode, keepItem)
+          inserter.removeFromDynamicList(currentParentNode, keepItem, newKeptItemOwner)
           maybeRef = nextRef
         }
       }
@@ -346,14 +361,20 @@ object InsertContext {
 
   private[laminar] val keepNoItems: dom.Node => Boolean = _ => false
 
-  /** Reserve the spot for when we actually insert real nodes later */
+  /** Reserve the spot for when we actually insert real nodes later
+    *
+    * @param ownerNode The node whose lifecycle the content of this context will follow –
+    *                  typically `parentNode`. See [[DomApi.appendChild]].
+    */
   def reserveSpotContext(
     parentNode: ReactiveElement.Base,
+    ownerNode: OwnerNode.Base
   ): InsertContext = {
-    val sentinelNode = new CommentNode("")
+    val sentinelNode = new SentinelNode
 
     DomApi.appendChild(
       parent = parentNode,
+      owner = ownerNode,
       child = sentinelNode,
       slotName = ()
     )
@@ -376,10 +397,14 @@ object InsertContext {
     *  See [[InsertContext.currentParentNode]].
     */
   def unsafeMakeReservedSpotContext(
-    sentinelNode: CommentNode,
+    sentinelNode: SentinelNode,
     initialParentNode: ReactiveElement.Base,
     initialSlotName: String | Unit
   ): InsertContext = {
+    // Unplaced (or raw-inserted) sentinels have no owner, so the content would never mount.
+    if (!sentinelNode.maybeParent.contains(initialParentNode)) {
+      throw new Exception("unsafeMakeReservedSpotContext: sentinelNode must be placed into initialParentNode (using DomApi) before creating the context.")
+    }
     new InsertContext(
       sentinelNode = sentinelNode,
       initialParentNode = initialParentNode,

@@ -42,6 +42,7 @@ class SlottableChildrenInserter(
       nodesToRender.foreach { node =>
         DomApi.appendChild(
           parent = element,
+          owner = element,
           child = node,
           slotName = slotName
         )

@@ -1,7 +1,7 @@
 package com.raquo.laminar.domapi
 
 import com.raquo.airstream.core.AirstreamError
-import com.raquo.laminar.nodes.{ChildNode, ParentNode}
+import com.raquo.laminar.nodes.{ChildNode, OwnerNode, ParentNode}
 import org.scalajs.dom
 
 import scala.scalajs.js.|
@@ -44,18 +44,25 @@ trait DomTree {
   //  - Also, avoid inserting / removing / moving RELEVANT nodes while any other DOM update operation is in process
   //    - You don't want to affect the DOM subtree that is being modified with your own ad hoc modifications
   //    - It should be ok to update UNRELATED nodes though
+  //  If using these methods directly, you MUST provide the correct `owner` – the node whose lifecycle the inserted child will follow: pass `parent` to
+  //  place the child like a static child of `parent`. Inserters pass their own leading sentinel node.
 
   /** Note: can also be used to move children, even within the same parent
+    *
+    * @param owner node that will own `child`'s subscriptions.
+    *              - For static cases, this is typically `parent`
+    *              - For dynamic inserters, this is typically the inserter's sentinel node.
     *
     * @return Whether child was successfully appended
     */
   def appendChild(
     parent: ParentNode.Base,
+    owner: OwnerNode.Base,
     child: ChildNode.Base,
     slotName: String | Unit
   ): Boolean = {
-    val nextParent = Some(parent)
-    child.willSetParent(nextParent)
+    val nextParentAndOwner = Some((parent, owner))
+    child.willSetParent(nextParentAndOwner)
 
     // 1. Update DOM
     child.applySlot(parent, slotName) // #TODO[Integrity] should we apply the slot before or after willSetParent?
@@ -64,37 +71,45 @@ trait DomTree {
     val appended = maybeDomError.isEmpty
     if (appended) {
       // 3. Update child
-      child.setParent(nextParent)
+      child.setParent(nextParentAndOwner)
     }
     appended
   }
 
-  /** @return Whether child was successfully removed */
+  /** Removes child from parent, and sets child's ownerNode to None too.
+    *
+    * @return Whether child was successfully removed */
   def removeChild(
     parent: ParentNode.Base,
     child: ChildNode.Base
   ): Boolean = {
     var removed = false
     if (child.ref.parentNode == parent.ref) {
-      child.willSetParent(None)
+      child.willSetParent(maybeNextParentAndOwner = None)
       val maybeDomError = raw.removeChild(parent = parent.ref, child = child.ref)
       maybeDomError.foreach(maybeReportDomError)
       removed = maybeDomError.isEmpty
       if (removed) {
-        child.setParent(None)
+        child.setParent(maybeNextParentAndOwner = None)
       }
     }
     removed
   }
 
+  /**
+    * @param owner node that will own `newChild`'s subscriptions.
+    *              - For static cases, this is typically `parent`
+    *              - For dynamic inserters, this is typically the inserter's sentinel node.
+    */
   def insertChildBefore(
     parent: ParentNode.Base,
+    owner: OwnerNode.Base,
     newChild: ChildNode.Base,
     referenceChildRef: dom.Node,
     slotName: String | Unit
   ): Boolean = {
-    val nextParent = Some(parent)
-    newChild.willSetParent(nextParent)
+    val nextParentAndOwner = Some((parent, owner))
+    newChild.willSetParent(nextParentAndOwner)
     newChild.applySlot(parent, slotName)
     val maybeDomError = raw.insertBefore(
       parent = parent.ref,
@@ -104,19 +119,25 @@ trait DomTree {
     maybeDomError.foreach(maybeReportDomError)
     val inserted = maybeDomError.isEmpty
     if (inserted) {
-      newChild.setParent(nextParent)
+      newChild.setParent(nextParentAndOwner)
     }
     inserted
   }
 
+  /**
+    * @param owner node that will own `newChild`'s subscriptions.
+    *              - For static cases, this is typically `parent`
+    *              - For dynamic inserters, this is typically the inserter's sentinel node.
+    */
   def insertChildAfter(
     parent: ParentNode.Base,
+    owner: OwnerNode.Base,
     newChild: ChildNode.Base,
     referenceChildRef: dom.Node,
     slotName: String | Unit
   ): Boolean = {
-    val nextParent = Some(parent)
-    newChild.willSetParent(nextParent)
+    val nextParentAndOwner = Some((parent, owner))
+    newChild.willSetParent(nextParentAndOwner)
     newChild.applySlot(parent, slotName)
     val maybeDomError = raw.insertAfter(
       parent = parent.ref,
@@ -126,7 +147,7 @@ trait DomTree {
     maybeDomError.foreach(maybeReportDomError)
     val inserted = maybeDomError.isEmpty
     if (inserted) {
-      newChild.setParent(nextParent)
+      newChild.setParent(nextParentAndOwner)
     }
     inserted
   }
@@ -134,18 +155,23 @@ trait DomTree {
   /** Note: this method can also be used to move children,
     * even within the same parent
     *
+    * @param owner node that will own `child`'s subscriptions.
+    *              - For static cases, this is typically `parent`
+    *              - For dynamic inserters, this is typically the inserter's sentinel node.
+    *
     * @return Whether child was successfully inserted
     */
   def insertChildAtIndex(
     parent: ParentNode.Base,
+    owner: OwnerNode.Base,
     child: ChildNode.Base,
     index: Int,
     slotName: String | Unit
   ): Boolean = {
     var inserted = false
-    val nextParent = Some(parent)
+    val nextParentAndOwner = Some((parent, owner))
 
-    child.willSetParent(nextParent)
+    child.willSetParent(nextParentAndOwner)
     child.applySlot(parent, slotName)
 
     val children = parent.ref.childNodes
@@ -163,7 +189,7 @@ trait DomTree {
     inserted = maybeDomError.isEmpty
 
     if (inserted) {
-      child.setParent(nextParent)
+      child.setParent(nextParentAndOwner)
     }
 
     inserted
@@ -171,10 +197,16 @@ trait DomTree {
 
   /** Note: Does nothing if `oldChild` was not found in parent's children, or if `oldChild==newChild`
     *
+    * @param owner node that will own `newChild`'s subscriptions.
+    *              - For static cases, `owner` is typically `parent`
+    *              - For dynamic inserters, `owner` is typically the inserter's sentinel node.
+    *              - If `newChild eq oldChild`, nothing is done, and `owner` is ignored.
+    *
     * @return Whether child was replaced
     */
   def replaceChild(
     parent: ParentNode.Base,
+    owner: OwnerNode.Base,
     oldChild: ChildNode.Base,
     newChild: ChildNode.Base,
     slotName: String | Unit
@@ -182,10 +214,10 @@ trait DomTree {
     var replaced = false
     if (oldChild ne newChild) {
       if (oldChild.maybeParent.contains(parent)) {
-        val newChildNextParent = Some(parent)
+        val newChildNextParentAndOwner = Some((parent, owner))
 
-        oldChild.willSetParent(None)
-        newChild.willSetParent(newChildNextParent)
+        oldChild.willSetParent(maybeNextParentAndOwner = None)
+        newChild.willSetParent(newChildNextParentAndOwner)
         newChild.applySlot(parent, slotName)
 
         val maybeDomError = raw.replaceChild(
@@ -197,8 +229,8 @@ trait DomTree {
         replaced = maybeDomError.isEmpty
 
         if (replaced) {
-          oldChild.setParent(None)
-          newChild.setParent(newChildNextParent)
+          oldChild.setParent(maybeNextParentAndOwner = None)
+          newChild.setParent(newChildNextParentAndOwner)
         }
       }
     }

@@ -10,6 +10,7 @@ import com.raquo.laminar.utils.UnitSpec
 import scala.collection.mutable
 import scala.scalajs.js
 
+// #TODO: The assertions of subscription counts are not specific enough due to changes to node ownership hierarchy. We'll try to bring that back. WIP.
 class RenderableSpec extends UnitSpec {
 
   object TextNodeImplicits extends BaseTrait {
@@ -155,8 +156,9 @@ class RenderableSpec extends UnitSpec {
     )
 
     // Ensure that we don't accidentally use dynamic inserters
-    // We expect 8 subscriptions - one pilot sub for each of child elements
-    assertEquals(ReactiveElement.numDynamicSubscriptions(el1), 8)
+    // We expect 8 subscriptions - one pilot sub for each of child elements.
+    // Dynamic inserters would add their sentinels' subscriptions.
+    assertEquals(ReactiveElement.numDynamicSubscriptions(el1, includeInserters = true), 8)
 
     unmount()
 
@@ -186,8 +188,11 @@ class RenderableSpec extends UnitSpec {
       )
     )
 
-    // Expect two subscriptions per child – one pilot sub and one for the inserter
-    assertEquals(ReactiveElement.numDynamicSubscriptions(el2), 8)
+    // Expect 3 subscriptions per child:
+    // - the inserter's sentinel's pilot sub, and in that sentinel:
+    //   - the inserter's own subscription
+    //   - the child element's pilot sub
+    assertEquals(ReactiveElement.numDynamicSubscriptions(el2, includeInserters = true), 12)
 
     unmount()
 
@@ -220,11 +225,12 @@ class RenderableSpec extends UnitSpec {
       )
     )
 
-    // Expect 2 subscriptions per child:
-    // - 1 for onMountInsert
-    // - 1 pilot subscription for child element
+    // Expect 3 subscriptions per child:
+    // - onMountInsert's sentinel's pilot sub, and in that sentinel:
+    //   - onMountInsert itself
+    //   - the child element's pilot sub
     // Note: with onMountInsert, `child <-- signal` does NOT create its own dynamic subscription
-    assertEquals(ReactiveElement.numDynamicSubscriptions(el3), 10)
+    assertEquals(ReactiveElement.numDynamicSubscriptions(el3, includeInserters = true), 15)
   }
 
   it("Component with only a RenderableNode instance satisfies RenderableInserter") {
@@ -397,8 +403,9 @@ class RenderableSpec extends UnitSpec {
     )
 
     // Ensure that we don't accidentally use dynamic inserters
-    // We expect 8 subscriptions - one pilot sub for each of child elements
-    assertEquals(ReactiveElement.numDynamicSubscriptions(el1), 8)
+    // We expect 8 subscriptions - one pilot sub for each of child elements.
+    // Dynamic inserters would add their sentinels' subscriptions.
+    assertEquals(ReactiveElement.numDynamicSubscriptions(el1, includeInserters = true), 8)
 
     unmount()
 
@@ -428,8 +435,11 @@ class RenderableSpec extends UnitSpec {
       )
     )
 
-    // Expect two subscriptions per child – one pilot sub and one for the inserter
-    assertEquals(ReactiveElement.numDynamicSubscriptions(el2), 8)
+    // Expect 3 subscriptions per child:
+    // - the inserter's sentinel's pilot sub, and in that sentinel:
+    //   - the inserter's own subscription
+    //   - the child element's pilot sub
+    assertEquals(ReactiveElement.numDynamicSubscriptions(el2, includeInserters = true), 12)
 
     unmount()
 
@@ -462,11 +472,12 @@ class RenderableSpec extends UnitSpec {
       )
     )
 
-    // Expect 2 subscriptions per child:
-    // - 1 for onMountInsert
-    // - 1 pilot subscription for child element
+    // Expect 3 subscriptions per child:
+    // - onMountInsert's sentinel's pilot sub, and in that sentinel:
+    //   - onMountInsert itself
+    //   - the child element's pilot sub
     // Note: with onMountInsert, `child <-- signal` does NOT create its own dynamic subscription
-    assertEquals(ReactiveElement.numDynamicSubscriptions(el3), 10)
+    assertEquals(ReactiveElement.numDynamicSubscriptions(el3, includeInserters = true), 15)
   }
 
   it("RenderableText with child and text <--") {

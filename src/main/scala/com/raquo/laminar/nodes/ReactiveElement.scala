@@ -2,7 +2,7 @@ package com.raquo.laminar.nodes
 
 import com.raquo.airstream.core._
 import com.raquo.airstream.eventbus.{EventBus, WriteBus}
-import com.raquo.airstream.ownership.{DynamicOwner, DynamicSubscription, Subscription, TransferableSubscription}
+import com.raquo.airstream.ownership.{DynamicSubscription, Subscription}
 import com.raquo.ew.JsArray
 import com.raquo.laminar.keys.{CompositeKey, EventProcessor, SimpleKey}
 import com.raquo.laminar.lifecycle.MountContext
@@ -14,18 +14,8 @@ import scala.scalajs.js
 import scala.scalajs.js.|
 
 trait ReactiveElement[+Ref <: dom.Element]
-extends ChildNode[Ref]
+extends ReactiveChildNode[Ref]
 with ParentNode[Ref] {
-
-  // @Warning[Fragile] deactivate should not need an isActive guard.
-  //  If Laminar starts to cause exceptions here, we need to find the root cause.
-  /** This subscription activates and deactivates this element's subscriptions when mounting and unmounting this element.
-    * In terms of memory management it's ok because a detached node will not have any active subscriptions here.
-    */
-  private val pilotSubscription: TransferableSubscription = new TransferableSubscription(
-    activate = dynamicOwner.activate,
-    deactivate = dynamicOwner.deactivate
-  )
 
   // #TODO[API] Do we actually need this? What for?
   private var maybeEventListeners: js.UndefOr[JsArray[EventListener.Base]] = js.undefined
@@ -222,29 +212,6 @@ with ParentNode[Ref] {
 
   private[laminar] def onBoundKeyUpdater(key: SimpleKey[?, ?, ?]): Unit
 
-  /** Note: This can be called even if moving element within the same parent. */
-  override private[laminar] def willSetParent(maybeNextParent: Option[ParentNode.Base]): Unit = {
-    // println(s"> willSetParent of ${this.ref.tagName} to ${maybeNextParent.map(_.ref.tagName)}")
-
-    // @Note this should cover ALL cases not covered by setParent
-    if (isUnmounting(maybePrevParent = maybeParent, maybeNextParent = maybeNextParent)) {
-      setPilotSubscriptionOwner(maybeNextParent)
-    }
-  }
-
-  /** Don't call setParent directly – willSetParent will not be called. Use methods like `appendChild` defined on `ParentNode` instead. */
-  override private[laminar] def setParent(maybeNextParent: Option[ParentNode.Base]): Unit = {
-    // println(s"> setParent of ${this.ref.tagName} to ${maybeNextParent.map(_.ref.tagName)}")
-
-    val maybePrevParent = maybeParent
-    super.setParent(maybeNextParent)
-
-    // @Note this should cover ALL cases not covered by willSetParent
-    if (!isUnmounting(maybePrevParent = maybePrevParent, maybeNextParent = maybeNextParent)) {
-      setPilotSubscriptionOwner(maybeNextParent)
-    }
-  }
-
   /** The `slot` attribute that was applied to this element using [[Slot.apply]], if any.
     * We keep track of this to be able to unset the slot attribute if moving this element
     * to outside of [[Slot]] later.
@@ -286,28 +253,6 @@ with ParentNode[Ref] {
     }
   }
 
-  private def isUnmounting(
-    maybePrevParent: Option[ParentNode.Base],
-    maybeNextParent: Option[ParentNode.Base]
-  ): Boolean = {
-    @inline def isPrevParentActive = maybePrevParent.exists(_.dynamicOwner.isActive)
-    @inline def isNextParentActive = maybeNextParent.exists(_.dynamicOwner.isActive)
-    isPrevParentActive && !isNextParentActive
-  }
-
-  private def setPilotSubscriptionOwner(maybeNextParent: Option[ParentNode.Base]): Unit = {
-    unsafeSetPilotSubscriptionOwner(maybeNextParent.map(_.dynamicOwner))
-  }
-
-  protected def unsafeSetPilotSubscriptionOwner(maybeNextOwner: Option[DynamicOwner]): Unit = {
-    // @Warning[Fragile] I had issues with clearOwner requiring a hasOwner check but that should not be necessary anymore.
-    //  - If exceptions crop up caused by this, need to find the root cause before rushing to patch this here.
-    maybeNextOwner.fold(
-      ifEmpty = pilotSubscription.clearOwner()
-    ) { nextOwner =>
-      pilotSubscription.setOwner(nextOwner)
-    }
-  }
 }
 
 object ReactiveElement {
@@ -406,9 +351,27 @@ object ReactiveElement {
     element.dynamicOwner.isActive
   }
 
-  /** You should not need this, we're just exposing this for testing. */
-  def numDynamicSubscriptions(element: ReactiveElement.Base): Int = {
-    element.dynamicOwner.numSubscriptions
+  /** You should not need this, we're just exposing this for testing.
+    *
+    * @param includeInserters Whether to also count the subscriptions owned by the element's
+    *                         inserters (at any nesting depth): an inserter's sentinel owns the
+    *                         inserter's own subscription, and its content's pilot subscriptions.
+    */
+  def numDynamicSubscriptions(
+    element: ReactiveElement.Base,
+    includeInserters: Boolean
+  ): Int = {
+    var num = element.dynamicOwner.numSubscriptions
+    if (includeInserters) {
+      // Inserters have no element of their own, so the sentinels of all of the element's
+      // inserters, including nested ones, are its direct children.
+      var childRef = element.ref.firstChild
+      while (childRef != null) {
+        SentinelNode.findExistingInRef(childRef).foreach(num += _.dynamicOwner.numSubscriptions)
+        childRef = childRef.nextSibling
+      }
+    }
+    num
   }
 
   /** Transform tag name obtained from the DOM to match the tag name
