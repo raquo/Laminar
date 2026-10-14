@@ -173,7 +173,7 @@ A group's content is owned by its leading sentinel (§2 "Ownership"), so a move 
 
 The same ownership rule covers moves **within one element**: a node or group that becomes an inserter's content (taken from an earlier sibling, from another list, from an earlier modifier, or wrapped by a later dynamic item of its own list) is placed with that inserter's sentinel as its owner. So its pilot follows the inserter's subscription, and on remount the inserter can drop it before it mounts (`InserterOwnershipSpec`).
 
-Moves can also happen while an owner is activating, e.g. a list that takes a later sibling of its element on remount. An activating owner is already `isActive` before it reaches each of its subscriptions, so `ReactiveChildNode` decides whether a transfer is live from the node's own activity, not its owner's; otherwise Airstream's `TransferableSubscription` would skip activating the node.
+Moves can also happen while an owner is activating, e.g. a list that takes a later sibling of its element on remount. An activating owner is already `isActive` before it reaches each of its subscriptions (and a deactivating one still is after it passed them), so the owner's state can't tell whether the node's pilot is active. Airstream's `TransferableSubscription.setOwner` decides whether a transfer is live from the pilot's own `isActive` state instead, so the moved node is activated (or deactivated) correctly (`InserterOwnershipSpec` "… during activation …" / "… during deactivation …").
 
 ### Re-placing an inserter whose group was already torn down
 

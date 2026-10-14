@@ -2,7 +2,7 @@ package com.raquo.laminar.tests
 
 import com.raquo.laminar.api.L._
 import com.raquo.laminar.inserters.{InsertContext, Inserter}
-import com.raquo.laminar.nodes.SentinelNode
+import com.raquo.laminar.nodes.{ReactiveElement, SentinelNode}
 import com.raquo.laminar.utils.{EventTracker, UnitSpec}
 import org.scalajs.dom
 
@@ -569,5 +569,56 @@ class InserterOwnershipSpec extends UnitSpec {
     DomApi.appendChild(parent = el, owner = el, child = sentinelNode, slotName = ())
     val ctx = InsertContext.unsafeMakeReservedSpotContext(sentinelNode, initialParentNode = el, initialSlotName = ())
     assert(ctx.sentinelNode eq sentinelNode)
+  }
+
+  it("numDynamicSubscriptions with includeInserters counts nested inserters, at their current place") {
+    // Like for static children, only the content's pilots are counted, not the content's own
+    // bindings: `b`'s mount callback is not counted.
+    val a = div("a")
+    val b = div("b", onMountCallback(_ => ()))
+    val c = div("c")
+    val innerItems = Var(List(b, c))
+    val inner: Inserter = children <-- innerItems.signal
+    val el = div(children <-- Val(List[Inserter](a, inner)))
+    val other = div()
+    mount(div(el, other))
+
+    def count(element: HtmlElement): Int = {
+      ReactiveElement.numDynamicSubscriptions(element, includeInserters = true)
+    }
+
+    withClue("initial:") {
+      expectNode(div.of(
+        div.of(sentinel, div of "a", sentinel, div of "b", div of "c", sentinel, sentinel),
+        div
+      ))
+      // Only the outer sentinel's pilot is in the element's own owner.
+      assert(ReactiveElement.numDynamicSubscriptions(el, includeInserters = false) == 1)
+      // - el: the outer sentinel's pilot
+      // - outer sentinel: the outer inserter's sub, a's pilot, the inner sentinel's pilot
+      // - inner sentinel: the inner inserter's sub, b's and c's pilots
+      assert(count(el) == 7)
+    }
+
+    withClue("the nested list drops c:") {
+      innerItems.set(List(b))
+      expectNode(div.of(
+        div.of(sentinel, div of "a", sentinel, div of "b", sentinel, sentinel),
+        div
+      ))
+      assert(count(el) == 6)
+    }
+
+    withClue("the nested list moves to another element, and is only counted there:") {
+      other.amend(inner)
+      expectNode(div.of(
+        div.of(sentinel, div of "a", sentinel),
+        div.of(sentinel, div of "b", sentinel)
+      ))
+      assert(count(el) == 3)
+      // - other: the inner sentinel's pilot
+      // - inner sentinel: the inner inserter's sub, b's pilot
+      assert(count(other) == 3)
+    }
   }
 }
