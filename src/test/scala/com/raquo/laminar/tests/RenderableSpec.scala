@@ -213,11 +213,15 @@ class RenderableSpec extends UnitSpec {
         sentinel,
         input of (idAttr is "Solo.onMountInsert"),
         sentinel,
+        sentinel,
         input of (idAttr is "Solo.child.onMountInsert"),
+        sentinel,
         sentinel,
         input of (idAttr is "Option.child.maybe.onMountInsert"),
         sentinel,
+        sentinel,
         input of (idAttr is "List.children.onMountInsert"),
+        sentinel,
         sentinel,
         sentinel,
         input of (idAttr is "Vector.children.onMountInsert"),
@@ -225,12 +229,17 @@ class RenderableSpec extends UnitSpec {
       )
     )
 
-    // Expect 3 subscriptions per child:
+    // Expect 3 subscriptions for the static child:
     // - onMountInsert's sentinel's pilot sub, and in that sentinel:
     //   - onMountInsert itself
     //   - the child element's pilot sub
-    // Note: with onMountInsert, `child <-- signal` does NOT create its own dynamic subscription
-    assertEquals(ReactiveElement.numDynamicSubscriptions(el3, includeInserters = true), 15)
+    // And 5 subscriptions per dynamic inserter's child:
+    // - onMountInsert's sentinel's pilot sub, and in that sentinel:
+    //   - onMountInsert itself
+    //   - the dynamic inserter's sentinel's pilot sub, and in that sentinel:
+    //     - the dynamic inserter's own subscription
+    //     - the child element's pilot sub
+    assertEquals(ReactiveElement.numDynamicSubscriptions(el3, includeInserters = true), 23)
   }
 
   it("Component with only a RenderableNode instance satisfies RenderableInserter") {
@@ -460,11 +469,15 @@ class RenderableSpec extends UnitSpec {
         sentinel,
         input of (idAttr is "Solo.onMountInsert"),
         sentinel,
+        sentinel,
         input of (idAttr is "Solo.child.onMountInsert"),
+        sentinel,
         sentinel,
         input of (idAttr is "Option.child.maybe.onMountInsert"),
         sentinel,
+        sentinel,
         input of (idAttr is "List.children.onMountInsert"),
+        sentinel,
         sentinel,
         sentinel,
         input of (idAttr is "Vector.children.onMountInsert"),
@@ -472,12 +485,17 @@ class RenderableSpec extends UnitSpec {
       )
     )
 
-    // Expect 3 subscriptions per child:
+    // Expect 3 subscriptions for the static child:
     // - onMountInsert's sentinel's pilot sub, and in that sentinel:
     //   - onMountInsert itself
     //   - the child element's pilot sub
-    // Note: with onMountInsert, `child <-- signal` does NOT create its own dynamic subscription
-    assertEquals(ReactiveElement.numDynamicSubscriptions(el3, includeInserters = true), 15)
+    // And 5 subscriptions per dynamic inserter's child:
+    // - onMountInsert's sentinel's pilot sub, and in that sentinel:
+    //   - onMountInsert itself
+    //   - the dynamic inserter's sentinel's pilot sub, and in that sentinel:
+    //     - the dynamic inserter's own subscription
+    //     - the child element's pilot sub
+    assertEquals(ReactiveElement.numDynamicSubscriptions(el3, includeInserters = true), 23)
   }
 
   it("RenderableText with child and text <--") {

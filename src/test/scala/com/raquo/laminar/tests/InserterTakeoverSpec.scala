@@ -10,7 +10,7 @@ import scala.collection.mutable
   * inserter to another must REMOVE and UNMOUNT the previous inserter's content — recursively for
   * nested dynamic items — not merely detach it (issue #157 follow-up).
   *
-  * The takeover clears the old content through `InsertContext.clearPreviousInserterContent` ->
+  * The takeover clears the old content through `InsertContext.replaceContent` ->
   * `removeContentMapNodesFromDom`, calling `Inserter.removeFromDynamicList` on every entry still in
   * the context's `contentMap`. If those entries are themselves DYNAMIC inserters (a nested
   * `child <--` / `children <--`), that routes to `DynamicInserter.removeFromDynamicList`, which
@@ -51,9 +51,9 @@ class InserterTakeoverSpec extends UnitSpec {
     mount(el)
     innerBus.writer.onNext("n1")
 
-    // outer children<-- leading sentinel, the nested item's leading + trailing sentinels
-    // bracketing n1, then the outer children<-- trailing sentinel.
-    expectNode(div of ("Hello ", sentinel, sentinel, div of "n1", sentinel, sentinel, " world"))
+    // onMountInsert's sentinel, then the list's leading sentinel, the nested item's leading +
+    // trailing sentinels bracketing n1, then the list's trailing sentinel.
+    expectNode(div of ("Hello ", sentinel, sentinel, sentinel, div of "n1", sentinel, sentinel, " world"))
     assert(mounts("n1") == 1 && unmounts("n1") == 0)
 
     unmount()
@@ -63,7 +63,7 @@ class InserterTakeoverSpec extends UnitSpec {
     takeoverBus.writer.onNext("k1")
 
     // The whole nested list (item's sentinels + n1) is gone; only the takeover child remains.
-    expectNode(div of ("Hello ", sentinel, div of "k1", " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "k1", " world"))
     assert(mounts("k1") == 1)
     // n1 rode the element's unmount / remount, then the takeover unmounted it: net-unmounted.
     assert(mounts("n1") == unmounts("n1"))
@@ -92,7 +92,7 @@ class InserterTakeoverSpec extends UnitSpec {
     mount(el)
     innerBus.writer.onNext(List(trackedDiv("g1"), trackedDiv("g2")))
 
-    expectNode(div of ("Hello ", sentinel, sentinel, div of "g1", div of "g2", sentinel, sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, sentinel, div of "g1", div of "g2", sentinel, sentinel, " world"))
     assert(mounts("g1") == 1 && mounts("g2") == 1)
 
     unmount()
@@ -100,7 +100,7 @@ class InserterTakeoverSpec extends UnitSpec {
     mount(el)
     textBus.writer.onNext("hi")
 
-    expectNode(div of ("Hello ", sentinel, "hi", " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, "hi", " world"))
     assert(mounts("g1") == unmounts("g1") && mounts("g1") >= 2)
     assert(mounts("g2") == unmounts("g2") && mounts("g2") >= 2)
   }
@@ -109,7 +109,7 @@ class InserterTakeoverSpec extends UnitSpec {
   //    `children <--` and emits a node that's ALREADY in that span, only the OTHER items unmount.
   //    The surviving node is retained in place – neither unmounted nor re-mounted – as its
   //    ownership passes from the list to the `child <--`. This is the counterpart to the teardown
-  //    tests above, and pins the `clearPreviousInserterContent(keep = ...)` branch of `switchToChild`.
+  //    tests above, and pins the `replaceContent(newItem = ...)` branch of `switchToChild`.
   //    The same holds when the surviving node is nested inside one of the list's dynamic items,
   //    at any depth: the nested item is torn down around it. --
 
@@ -130,7 +130,7 @@ class InserterTakeoverSpec extends UnitSpec {
     withClue("initial: children <-- renders a, b:") {
       mount(el)
       childrenBus.emit(List(a, b))
-      expectNode(div of ("Hello ", sentinel, div of "a", div of "b", sentinel, " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "a", div of "b", sentinel, " world"))
       tracker
         .assertEvents(
           _.mounted("a"),
@@ -156,7 +156,7 @@ class InserterTakeoverSpec extends UnitSpec {
 
     withClue("`child <-- b` takes over: b (already present) stays put, only a is torn down:") {
       childBus.emit(b)
-      expectNode(div of ("Hello ", sentinel, div of "b", " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "b", " world"))
       // The whole point: b is RETAINED, not re-mounted – its ownership just moves from the list to
       // the `child <--`. Only the other item (a) unmounts; there is no `mount:b` here.
       tracker.assertEvents(
@@ -185,7 +185,7 @@ class InserterTakeoverSpec extends UnitSpec {
     withClue("initial: children <-- renders a, and b through a nested `child <--`:") {
       mount(el)
       childrenBus.emit(List(a, child <-- Val(b)))
-      expectNode(div of ("Hello ", sentinel, div of "a", sentinel, div of "b", sentinel, sentinel, " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "a", sentinel, div of "b", sentinel, sentinel, " world"))
       tracker
         .assertEvents(
           _.mounted("a"),
@@ -210,7 +210,7 @@ class InserterTakeoverSpec extends UnitSpec {
 
     withClue("`child <-- b` takes over: b (already present) stays put, only a is torn down:") {
       childBus.emit(b)
-      expectNode(div of ("Hello ", sentinel, div of "b", " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "b", " world"))
       // As in the un-nested test above: b is RETAINED, not re-mounted, so there's no `mount:b`.
       tracker.assertEvents(
         _.unmounted("a")
@@ -239,6 +239,7 @@ class InserterTakeoverSpec extends UnitSpec {
       expectNode(
         div.of(
           "Hello ",
+          sentinel, // onMountInsert
           sentinel, // outer list
           div of "a",
           sentinel, // nested list
@@ -276,7 +277,7 @@ class InserterTakeoverSpec extends UnitSpec {
 
     withClue("`child <-- b` takes over: both nested items are torn down around b, which stays mounted:") {
       childBus.emit(b)
-      expectNode(div of ("Hello ", sentinel, div of "b", " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "b", " world"))
       tracker.assertEvents(
         _.unmounted("a"),
         _.unmounted("c")
@@ -304,7 +305,7 @@ class InserterTakeoverSpec extends UnitSpec {
 
     withClue("initial:") {
       mount(el)
-      expectNode(div of ("Hello ", sentinel, div of "a", sentinel, div of "b", sentinel, sentinel, " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "a", sentinel, div of "b", sentinel, sentinel, " world"))
       tracker
         .assertEvents(
           _.mounted("a"),
@@ -326,7 +327,7 @@ class InserterTakeoverSpec extends UnitSpec {
         )
         .clear()
       childBus.emit(b)
-      expectNode(div of ("Hello ", sentinel, div of "b", " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "b", " world"))
       tracker
         .assertEvents(
           _.unmounted("a")
@@ -336,13 +337,13 @@ class InserterTakeoverSpec extends UnitSpec {
 
     withClue("the old nested `child <--` no longer renders anything:") {
       nestedVar.set(c)
-      expectNode(div of ("Hello ", sentinel, div of "b", " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "b", " world"))
       tracker.assertNoEvents.clear()
     }
 
     withClue("the takeover `child <--` keeps working normally:") {
       childBus.emit(d)
-      expectNode(div of ("Hello ", sentinel, div of "d", " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "d", " world"))
       tracker
         .assertEvents(
           _.unmounted("b"),
@@ -372,7 +373,7 @@ class InserterTakeoverSpec extends UnitSpec {
     withClue("initial:") {
       mount(el)
       childrenBus.emit(List(a, child <-- Val(b)))
-      expectNode(div of ("Hello ", sentinel, div of "a", sentinel, div of "b", sentinel, sentinel, " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "a", sentinel, div of "b", sentinel, sentinel, " world"))
       tracker
         .assertEvents(
           _.mounted("a"),
@@ -394,7 +395,7 @@ class InserterTakeoverSpec extends UnitSpec {
         )
         .clear()
       childBus.emit(x)
-      expectNode(div of ("Hello ", sentinel, div of "x", " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "x", " world"))
       tracker.assertEvents(
         _.unmounted("a"),
         _.unmounted("b"),
@@ -421,7 +422,7 @@ class InserterTakeoverSpec extends UnitSpec {
 
     withClue("initial:") {
       mount(el)
-      expectNode(div of ("Hello ", sentinel, sentinel, div of "b", sentinel, div of "a", sentinel, " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, sentinel, div of "b", sentinel, div of "a", sentinel, " world"))
       tracker
         .assertEvents(
           _.mounted("b"),
@@ -443,7 +444,7 @@ class InserterTakeoverSpec extends UnitSpec {
         )
         .clear()
       takeoverBus.emit(List(a, b))
-      expectNode(div of ("Hello ", sentinel, div of "a", div of "b", sentinel, " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "a", div of "b", sentinel, " world"))
       tracker.assertNoEvents
     }
   }
@@ -537,14 +538,14 @@ class InserterTakeoverSpec extends UnitSpec {
 
     cmdBus.writer.onNext(CollectionCommand.Append(trackedDiv("c1")))
     cmdBus.writer.onNext(CollectionCommand.Append(trackedDiv("c2")))
-    expectNode(div of ("Hello ", sentinel, div of "c1", div of "c2", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "c1", div of "c2", sentinel, " world"))
 
     unmount()
     dynamicInserter = xChildInserter
     mount(el)
     xChildIx.emit(1)
 
-    expectNode(div of ("Hello ", sentinel, span of "x1", " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, span of "x1", " world"))
     assert(mounts("c1") == unmounts("c1"))
     assert(mounts("c2") == unmounts("c2"))
     assert(mounts("c1") >= 2) // remount happened, so the final unmount is the takeover's
@@ -571,14 +572,14 @@ class InserterTakeoverSpec extends UnitSpec {
 
     cmdBus.writer.onNext(CollectionCommand.Append(trackedDiv("c1")))
     cmdBus.writer.onNext(CollectionCommand.Append(trackedDiv("c2")))
-    expectNode(div of ("Hello ", sentinel, div of "c1", div of "c2", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "c1", div of "c2", sentinel, " world"))
 
     unmount()
     dynamicInserter = childrenInserter
     mount(el)
     childrenBus.writer.onNext(List(span("a"), span("b")))
 
-    expectNode(div of ("Hello ", sentinel, span of "a", span of "b", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, span of "a", span of "b", sentinel, " world"))
     assert(mounts("c1") == unmounts("c1"))
     assert(mounts("c2") == unmounts("c2"))
     assert(mounts("c1") >= 2)
@@ -603,14 +604,14 @@ class InserterTakeoverSpec extends UnitSpec {
     mount(el)
 
     cmdBus.writer.onNext(CollectionCommand.Append(trackedDiv("c1")))
-    expectNode(div of ("Hello ", sentinel, div of "c1", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "c1", sentinel, " world"))
 
     unmount()
     dynamicInserter = textInserter
     mount(el)
     textBus.writer.onNext("hi")
 
-    expectNode(div of ("Hello ", sentinel, "hi", " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, "hi", " world"))
     assert(mounts("c1") == unmounts("c1"))
     assert(mounts("c1") >= 2)
   }
@@ -636,21 +637,21 @@ class InserterTakeoverSpec extends UnitSpec {
     val el = div("Hello ", onMountInsert(_ => dynamicInserter), " world")
     mount(el)
     childBus.writer.onNext("p1")
-    expectNode(div of ("Hello ", sentinel, div of "p1", " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "p1", " world"))
 
     unmount()
     dynamicInserter = commandInserter
     mount(el)
     cmdBus.writer.onNext(CollectionCommand.Append(trackedDiv("c1")))
 
-    expectNode(div of ("Hello ", sentinel, div of "c1", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "c1", sentinel, " world"))
     // The previous child must be gone from the DOM and net-unmounted.
     assert(mounts("p1") == unmounts("p1"))
   }
 
   it("onMountInsert: `children <--` -> `children.command` removes and unmounts the previous children") {
     // Distinct from the `child <--` case above: `children <--` is a MULTI-node span that
-    // already owns a trailing sentinel. So the takeover exercises `clearPreviousInserterContent`
+    // already owns a trailing sentinel. So the takeover exercises `replaceContent`
     // tearing down several tracked nodes at once, and `setNextInserterType` REUSING the existing
     // trailing sentinel (both inserter types need one) rather than inserting a fresh one.
     val mounts = mutable.Map[String, Int]().withDefaultValue(0)
@@ -670,7 +671,7 @@ class InserterTakeoverSpec extends UnitSpec {
     val el = div("Hello ", onMountInsert(_ => dynamicInserter), " world")
     mount(el)
     childrenBus.writer.onNext(List(trackedDiv("p1"), trackedDiv("p2")))
-    expectNode(div of ("Hello ", sentinel, div of "p1", div of "p2", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "p1", div of "p2", sentinel, " world"))
 
     unmount()
     dynamicInserter = commandInserter
@@ -679,7 +680,7 @@ class InserterTakeoverSpec extends UnitSpec {
 
     // Both previous children are gone; the (reused) trailing sentinel still brackets the span,
     // and the command's Append lands right before it.
-    expectNode(div of ("Hello ", sentinel, div of "c1", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "c1", sentinel, " world"))
     assert(mounts("p1") == unmounts("p1"))
     assert(mounts("p2") == unmounts("p2"))
   }
@@ -697,7 +698,7 @@ class InserterTakeoverSpec extends UnitSpec {
     val el = div("Hello ", onMountInsert(_ => dynamicInserter), " world")
     mount(el)
     textBus.writer.onNext("hi")
-    expectNode(div of ("Hello ", sentinel, "hi", " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, "hi", " world"))
 
     unmount()
     dynamicInserter = commandInserter
@@ -706,7 +707,7 @@ class InserterTakeoverSpec extends UnitSpec {
 
     // The text node is cleared, a trailing sentinel is added for the command span, and the
     // command's Append lands before it.
-    expectNode(div of ("Hello ", sentinel, div of "c1", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "c1", sentinel, " world"))
   }
 
   // -- `children.command` -> `children.command`: a DIFFERENT command inserter taking over
@@ -737,7 +738,7 @@ class InserterTakeoverSpec extends UnitSpec {
 
     cmdBusA.writer.onNext(CollectionCommand.Append(trackedDiv("a1")))
     cmdBusA.writer.onNext(CollectionCommand.Append(trackedDiv("a2")))
-    expectNode(div of ("Hello ", sentinel, div of "a1", div of "a2", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "a1", div of "a2", sentinel, " world"))
 
     unmount()
     dynamicInserter = commandB
@@ -746,7 +747,7 @@ class InserterTakeoverSpec extends UnitSpec {
     // reuses it and A's content as-is; B's Append lands at the end of that preserved span.
     cmdBusB.writer.onNext(CollectionCommand.Append(trackedDiv("b1")))
 
-    expectNode(div of ("Hello ", sentinel, div of "a1", div of "a2", div of "b1", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "a1", div of "a2", div of "b1", sentinel, " world"))
     // A's nodes are preserved and still mounted: they unmounted once with the element and
     // re-mounted with it (they were never removed from the DOM), so they are net-mounted.
     assert(mounts("a1") == 2 && unmounts("a1") == 1)
@@ -764,17 +765,17 @@ class InserterTakeoverSpec extends UnitSpec {
 
     cmdBus.writer.onNext(CollectionCommand.Append(div("c1")))
     cmdBus.writer.onNext(CollectionCommand.Append(div("c2")))
-    expectNode(div of ("Hello ", sentinel, div of "c1", div of "c2", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "c1", div of "c2", sentinel, " world"))
 
     unmount()
     mount(el)
 
     // Same inserter, same span: content is preserved (not cleared, not duplicated).
-    expectNode(div of ("Hello ", sentinel, div of "c1", div of "c2", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "c1", div of "c2", sentinel, " world"))
 
     // And it keeps working: a further Append lands at the end of the preserved span.
     cmdBus.writer.onNext(CollectionCommand.Append(div("c3")))
-    expectNode(div of ("Hello ", sentinel, div of "c1", div of "c2", div of "c3", sentinel, " world"))
+    expectNode(div of ("Hello ", sentinel, sentinel, div of "c1", div of "c2", div of "c3", sentinel, " world"))
   }
 
 }

@@ -2,7 +2,7 @@ package com.raquo.laminar.api
 
 import com.raquo.airstream.ownership.{DynamicSubscription, Subscription}
 import com.raquo.laminar.domapi.DomApi
-import com.raquo.laminar.inserters.{InsertContext, Inserter}
+import com.raquo.laminar.inserters.{DynamicInserter, Inserter}
 import com.raquo.laminar.lifecycle.MountContext
 import com.raquo.laminar.modifiers.{Binder, Modifier, Setter}
 import com.raquo.laminar.nodes.{ReactiveElement, ReactiveHtmlElement}
@@ -94,20 +94,14 @@ trait MountHooks {
   ): Modifier[El] = {
     Modifier[El] { element =>
       var ignoreNextActivation = ignoreAlreadyMounted && ReactiveElement.isActive(element)
-      // Position is reserved synchronously (so content lands where expected);
+      // Dynamic inserter whose content is whatever `fn` returns on each mount.
+      // Its position is reserved synchronously (so content lands where expected);
       // only the insertion itself waits until the element is ready.
-      val lockedInsertContext = InsertContext.reserveSpotContext(
-        parentNode = element,
-        ownerNode = element
-      )
-      // First in the sentinel's owner, so it re-renders before the retained content mounts.
-      DynamicSubscription.unsafe(
-        dynamicOwner = lockedInsertContext.sentinelNode.dynamicOwner,
-        activate = owner => {
+      val inserter = DynamicInserter(
+        insertFn = (ctx, owner) => {
           val mountContext = new MountContext[El](element, owner)
           /** guards the (possibly async) wait – see [[onMountUnmountCallbackWithState]] */
           var awaitingReadyState = false
-          var inserterSubOpt: Option[Subscription] = None
           if (ignoreNextActivation) {
             ignoreNextActivation = false
           } else {
@@ -115,25 +109,20 @@ trait MountHooks {
             DomApi.whenElementReady(element) { () =>
               if (awaitingReadyState && ReactiveElement.isActive(element)) {
                 awaitingReadyState = false
-                inserterSubOpt = fn(mountContext).renderOnMount(
-                  context = lockedInsertContext,
-                  owner = mountContext.owner
-                )
+                fn(mountContext).renderOnMount(ctx)
               }
             }
           }
-          // #Note: We're using this inside `bindSubscriptionUnsafe`,
-          //  so this subscription must not be killed externally!
           new Subscription(
-            owner = mountContext.owner,
+            owner = owner,
             cleanup = () => {
               awaitingReadyState = false
-              inserterSubOpt.foreach(_.kill())
-              inserterSubOpt = None
             }
           )
-        }
+        },
+        slotName = ()
       )
+      inserter(element)
     }
   }
 

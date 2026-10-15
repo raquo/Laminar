@@ -437,8 +437,8 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
 
       // Drive the command inserter over a hand-built context so we can inspect its contentMap.
       val ctx = InsertContext.reserveSpotContext(parentNode = el, ownerNode = el)
-      val inserter = (children.command <-- commandBus.events).asInstanceOf[DynamicInserter]
-      inserter.renderIntoSharedContext(ctx, owner)
+      val inserter = children.command <-- commandBus.events
+      inserter.unsafeRenderInContext(ctx, owner)
 
       withClue("failed insert (appending el into its own span throws):") {
         commandBus.writer.onNext(Append(span0))

@@ -172,7 +172,7 @@ class InserterOwnershipSpec extends UnitSpec {
     withClue("mount: onMountInsert takes e, which stays mounted:") {
       mount(t.root)
       tracker.assertEvents(_.mounted("e")).clear()
-      expectNode(div.of(sentinel, div.of(sentinel, div of "e")))
+      expectNode(div.of(sentinel, div.of(sentinel, sentinel, div of "e")))
     }
 
     withClue("unmount, then the inserter stops wanting e while inactive:") {
@@ -185,7 +185,7 @@ class InserterOwnershipSpec extends UnitSpec {
     withClue("remount: onMountInsert re-renders and drops e before e can mount:") {
       t.show.set(true)
       tracker.assertNoEvents.clear()
-      expectNode(div.of(sentinel, div.of(sentinel, emptyCommentNode)))
+      expectNode(div.of(sentinel, div.of(sentinel, sentinel, emptyCommentNode)))
     }
   }
 

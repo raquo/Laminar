@@ -57,7 +57,7 @@ with Slottable[SlottableChildInserter] {
     )
   }
 
-  override private[laminar] def renderInContext(ctx: InsertContext): Unit = {
+  override private[laminar] def renderOnMount(ctx: InsertContext): Unit = {
     ChildInserter.switchToChild(
       maybeLastSeenChild = (),
       newChildNodeOpt = child,
@@ -90,8 +90,8 @@ with Slottable[SlottableChildInserter] {
     DomApi.removeChild(parent = parent, child = child)
   }
 
-  override private[laminar] def transferOwner(owner: OwnerNode.Base): Unit = {
-    child.transferOwner(owner)
+  override private[laminar] def transferToOwner(owner: OwnerNode.Base): Unit = {
+    child.transferToOwner(owner)
   }
 
   override def withSlotName(newSlotName: String): SlottableChildInserter = {

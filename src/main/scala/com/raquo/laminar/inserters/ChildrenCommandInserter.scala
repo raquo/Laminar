@@ -39,12 +39,7 @@ object ChildrenCommandInserter {
           //  - if we're given the context previously built by a different type of inserter,
           //    the command inserter is unable to patch it to the desired state,
           //    so clearing it is the only consistent strategy.
-          ctx.clearPreviousInserterContent(
-            replaceContentMapWithSingleNode = js.undefined,
-            nextInserterType = InserterType.ChildrenCommandType,
-            keepItem = InsertContext.keepNoItems,
-            newKeptItemOwner = ctx.sentinelNode
-          )
+          ctx.removeAllContent(nextInserterType = InserterType.ChildrenCommandType)
         }
         commands.foreach { command =>
           updateList(command, ctx, renderableNode)
@@ -167,7 +162,7 @@ object ChildrenCommandInserter {
       case CollectionCommand.RemoveAll =>
         ctx.removeContentMapNodesFromDom(
           keepItem = InsertContext.keepNoItems,
-          newKeptItemOwner = ctx.sentinelNode
+          newKeptItemOwner = ctx.sentinelNode // N/A because no items are kept
         )
         ctx.contentMap.clear()
 
@@ -186,7 +181,7 @@ object ChildrenCommandInserter {
   ): Unit = {
     ctx.removeContentMapNodesFromDom(
       keepItem = InsertContext.keepNoItems,
-      newKeptItemOwner = ctx.sentinelNode
+      newKeptItemOwner = ctx.sentinelNode // N/A because no items are kept
     )
     ctx.contentMap.clear()
     val trailingSentinelRef = ctx.trailingSentinelNodeOpt.get.ref

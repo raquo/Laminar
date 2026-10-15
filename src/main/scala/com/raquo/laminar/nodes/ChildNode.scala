@@ -61,7 +61,7 @@ with DiffableInserter {
   /** Make this node follow `nextOwner`'s lifecycle, without moving it in the DOM.
     * Does nothing if this node is detached: a detached node has no owner.
     */
-  override private[laminar] def transferOwner(nextOwner: OwnerNode.Base): Unit = {
+  override private[laminar] def transferToOwner(nextOwner: OwnerNode.Base): Unit = {
     maybeParent.foreach { parent =>
       val nextParentAndOwner = Some((parent, nextOwner))
       willSetParent(nextParentAndOwner)
@@ -108,12 +108,12 @@ with DiffableInserter {
     DomApi.removeChild(parent = parent, child = this)
   }
 
-  override private[laminar] def renderInContext(ctx: InsertContext): Unit = {
+  override private[laminar] def renderOnMount(ctx: InsertContext): Unit = {
     ChildInserter.switchToChild(
       maybeLastSeenChild = (),
       newChildNodeOpt = this,
       ctx = ctx,
-      slotName = () // no slot of its own – compare to other renderInContext impls
+      slotName = () // no slot of its own – compare to other renderOnMount impls
     )
   }
 

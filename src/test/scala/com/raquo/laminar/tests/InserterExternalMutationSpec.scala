@@ -501,7 +501,7 @@ class InserterExternalMutationSpec extends UnitSpec {
 
     childrenBus.emit(List(a, b))
     withClue("initial: children <-- renders a, b:") {
-      expectNode(div of ("Hello ", sentinel, div of "a", div of "b", sentinel, " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "a", div of "b", sentinel, " world"))
       tracker
         .assertEvents(
           _.mounted("a"),
@@ -512,7 +512,7 @@ class InserterExternalMutationSpec extends UnitSpec {
 
     withClue("External code inserts an untracked node inside the `children <--` span:") {
       external.insertBefore(foreignEl("intruder"), referenceChild = b)
-      expectNode(div of ("Hello ", sentinel, div of "a", div of "intruder", div of "b", sentinel, " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "a", div of "intruder", div of "b", sentinel, " world"))
       tracker
         .assertNoEvents // a pure external DOM insertion: no lifecycle events
         .clear()
@@ -545,7 +545,7 @@ class InserterExternalMutationSpec extends UnitSpec {
         assert(errors.size == 1)
         assert(errors.head.getMessage.contains("not tracked by Laminar"))
       }
-      expectNode(div of ("Hello ", sentinel, div of "k", div of "intruder", " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "k", div of "intruder", " world"))
       tracker.assertEvents(
         _.elementCreated("k"),
         _.unmounted("a"),

@@ -5,6 +5,7 @@ import com.raquo.laminar.api.L._
 import com.raquo.laminar.inserters.{CollectionCommand, Inserter}
 import com.raquo.laminar.nodes.TextNode
 import com.raquo.laminar.utils.UnitSpec
+import org.scalajs.dom
 
 /** THE move / transfer suite for inserters: one home for every "relocate an item, then assert the
   * lifecycle consequence" test. It walks the move taxonomy — FROM x TO x direction x item-type x
@@ -2700,6 +2701,57 @@ class InserterMoveSpec extends UnitSpec {
       // live subscription doing the work.
       (observeCount, mountCount, unmountCount) shouldBe (2, 2, 1)
     }
+  }
+
+  it("re-applying a statically-applied dynamic inserter where it already is leaves its nodes alone in the DOM") {
+    // Re-inserting a node where it already is still counts as a DOM change (e.g. web components
+    // get disconnected / connected callbacks), so a move to where we already are does nothing.
+    val tracker = createEventTracker()
+    val a = tracker.createSpan("a")
+    val b = tracker.createSpan("b")
+    tracker.clear()
+    val contentBus = new EventBus[HtmlElement]
+    val dyn = child <-- contentBus.events
+    val el = div("el", dyn)
+
+    withClue("dyn renders a in el:") {
+      mount(el)
+      contentBus.emit(a)
+      tracker.assertEvents(_.mounted("a")).clear()
+      expectNode(div.of("el", sentinel, span of "a"))
+    }
+
+    // Records every DOM insertion / removal under `el`, including moves (a removal + an insertion).
+    val observer = new dom.MutationObserver((_, _) => ())
+    observer.observe(el.ref, new dom.MutationObserverInit { childList = true })
+    def takeMutatedNodes(): List[String] = {
+      observer.takeRecords().toList.flatMap { record =>
+        record.removedNodes.toList.map(n => s"removed:${n.textContent}") ++
+          record.addedNodes.toList.map(n => s"added:${n.textContent}")
+      }
+    }
+
+    withClue("re-applying dyn to el, where it's already last, re-inserts nothing:") {
+      el.amend(dyn)
+      tracker.assertNoEvents.clear()
+      expectNode(div.of("el", sentinel, span of "a"))
+      assert(takeMutatedNodes() == Nil)
+    }
+
+    withClue("dyn is still live in el:") {
+      contentBus.emit(b)
+      tracker.assertEvents(
+        _.unmounted("a"),
+        _.mounted("b")
+      ).clear()
+      expectNode(div.of("el", sentinel, span of "b"))
+      assert(takeMutatedNodes() == List(
+        "removed:a",
+        "added:b"
+      ))
+    }
+
+    observer.disconnect()
   }
 
   // list -> plain element ("demote"): an inserter that currently lives as a `children <--` list

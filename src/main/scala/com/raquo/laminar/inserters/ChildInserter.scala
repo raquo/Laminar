@@ -43,12 +43,7 @@ object ChildInserter {
     // swap has a single, predictable lifecycle ordering regardless of what it's switching from.
     newChildNodeOpt.fold {
       // Nothing to render – just clean up whatever was there before.
-      ctx.clearPreviousInserterContent(
-        replaceContentMapWithSingleNode = js.undefined,
-        nextInserterType = InserterType.ChildType,
-        keepItem = InsertContext.keepNoItems,
-        newKeptItemOwner = ctx.sentinelNode
-      )
+      ctx.removeAllContent(nextInserterType = InserterType.SimpleType)
     } { newChildNode =>
       maybeLastSeenChild
         .filter(_.ref == ctx.sentinelNode.ref.nextSibling) // Assert that the prev child node was not moved. Note: nextSibling could be null
@@ -56,12 +51,7 @@ object ChildInserter {
           // Anything that does exist in the DOM, is not ours. Clean it up first.
           // The previous content may already contain `newChildNode` (even nested inside
           // one of its dynamic items) – if so, it's left in place, not unmounted.
-          ctx.clearPreviousInserterContent(
-            replaceContentMapWithSingleNode = newChildNode,
-            nextInserterType = InserterType.ChildType,
-            keepItem = InsertContext.keepNoItems,
-            newKeptItemOwner = ctx.sentinelNode
-          )
+          ctx.removeAllContent(keepItem = newChildNode, nextInserterType = InserterType.SimpleType)
           // Render the new child (or move it into place, if it was retained above)
           DomApi.insertChildAfter(
             parent = ctx.currentParentNode,
@@ -85,12 +75,7 @@ object ChildInserter {
           // Usually there are none, There could be some if switching
           // from a multi-node inserter like `children <--` to `child <--`.
           // #TODO - would be nice if we could remove those before inserting the new node...
-          ctx.clearPreviousInserterContent(
-            replaceContentMapWithSingleNode = newChildNode,
-            nextInserterType = InserterType.ChildType,
-            keepItem = InsertContext.keepNoItems,
-            newKeptItemOwner = ctx.sentinelNode
-          )
+          ctx.removeAllContent(keepItem = newChildNode, nextInserterType = InserterType.SimpleType)
         }
     }
   }

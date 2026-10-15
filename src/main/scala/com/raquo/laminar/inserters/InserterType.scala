@@ -30,11 +30,17 @@ object InserterType {
     needsTrailingSentinel = true
   )
 
-  /** [[ChildInserter]], [[ChildTextInserter]], [[ChildNode]],
-    * [[SlottableChildInserter]], and potentially anything else
-    * that might call [[ChildInserter.switchToChild]] in the future.
+  /** The context holds at most one content item, so it needs no trailing sentinel.
+    *
+    * Usually that content item is a single node – [[ChildInserter]],
+    * [[ChildTextInserter]], [[ChildNode]], [[SlottableChildInserter]],
+    * and anything else that calls [[ChildInserter.switchToChild]].
+    *
+    * But it can also be a [[DynamicInserter]] holding a single [[NestedGroup]] with
+    * multiple items in it. Such a group marks its own bounds with its own sentinels,
+    * so to its parent context, it's still one item ending at its `lastNode`.
     */
-  case object ChildType extends InserterType(
+  case object SimpleType extends InserterType(
     needsTrailingSentinel = false
   )
 }

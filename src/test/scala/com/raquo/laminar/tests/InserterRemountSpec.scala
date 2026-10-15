@@ -140,7 +140,7 @@ class InserterRemountSpec extends UnitSpec {
       unmount()
       useText = true
       mount(host)
-      expectNode(div.of("before", sentinel, "after"))
+      expectNode(div.of("before", sentinel, sentinel, "after"))
       tracker.assertEvents(
         _.unmounted("old")
       ).clear()
@@ -168,7 +168,7 @@ class InserterRemountSpec extends UnitSpec {
       unmount()
       useText = true
       mount(host)
-      expectNode(div.of("before", sentinel, "txt", "after"))
+      expectNode(div.of("before", sentinel, sentinel, "txt", "after"))
       tracker.assertEvents(
         _.unmounted("old")
       ).clear()
@@ -184,13 +184,13 @@ class InserterRemountSpec extends UnitSpec {
         "after"
       )
       mount(host)
-      expectNode(div.of("before", sentinel, "first", "after"))
+      expectNode(div.of("before", sentinel, sentinel, "first", "after"))
 
-      // -- A fresh text.maybe(None) inserter shares the context; it must clear the old text. --
+      // -- A fresh text.maybe(None) inserter takes over the old text; it must clear it. --
       unmount()
       value = None
       mount(host)
-      expectNode(div.of("before", sentinel, "after"))
+      expectNode(div.of("before", sentinel, sentinel, "after"))
     }
   }
 

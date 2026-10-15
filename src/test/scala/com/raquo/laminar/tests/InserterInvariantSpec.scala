@@ -20,8 +20,8 @@ import scala.scalajs.js
   * The invariant holds structurally for every public code path:
   *  - Only the children-like inserters ever grow `contentMap` beyond one entry, and they
   *    always maintain a trailing sentinel while doing so.
-  *  - The trailing sentinel is only ever removed inside `clearPreviousInserterContent`
-  *    (when switching to `child <--` / `text <--`), which clears `contentMap` to <= 1
+  *  - The trailing sentinel is only ever removed inside `replaceContent` (when switching
+  *    to `child <--` / `text <--`) or `removeAllContent`, which clear `contentMap` to <= 1
   *    entry BEFORE removing the sentinel.
   *  - `switchToChildren` is the only `setNextInserterType(<trailing type>)` call that does
   *    NOT clear first – but by then, if `contentMap` has > 1 entry, a trailing sentinel is
@@ -32,11 +32,12 @@ import scala.scalajs.js
   * shared `onMountInsert` context) staying safe, and the second forces the forbidden state
   * white-box to prove the guard actually fires.
   *
-  * Two further, unrelated invariants are pinned at the end: `DynamicInserter.removeFromDynamicList`
+  * Further, unrelated invariants are pinned at the end: `DynamicInserter.removeFromDynamicList`
   * and `DynamicInserter.lastNode` both require a prior `addToDynamicList`, failing loudly
   * otherwise. Every real call site reads them only on a group that is currently placed (just
   * added, or looked up via a live DOM node whose presence implies its sentinels, hence its
-  * group, exist), so the guards are unreachable through the public API.
+  * group, exist), so the guards are unreachable through the public API. Likewise,
+  * `InsertContext.adoptContentOf` requires a fresh target context.
   */
 class InserterInvariantSpec extends UnitSpec {
 
@@ -72,17 +73,17 @@ class InserterInvariantSpec extends UnitSpec {
     mount(el)
     expectNode(div of ("start ", sentinel, span of "a", span of "b", sentinel, " end"))
 
-    // Remount with `children <--`. The Seq's content (and its trailing sentinel) is preserved
-    // across unmount/remount; `children <--` hasn't emitted yet, so nothing changes.
+    // Remount with `children <--`. Its group (with its own sentinel) takes over the Seq's
+    // content and its trailing sentinel; `children <--` hasn't emitted yet, so nothing else changes.
     unmount()
     useChildren.set(true)
     mount(el)
-    expectNode(el.ref, div of ("start ", sentinel, span of "a", span of "b", sentinel, " end"))
+    expectNode(el.ref, div of ("start ", sentinel, sentinel, span of "a", span of "b", sentinel, " end"))
 
     // `children <--` emits: switchToChildren finds the trailing sentinel already present
     // (needsTrailingSentinel + trailing nonEmpty => guard not entered) and diffs in place.
     bus.emit(List(span("x"), span("y")))
-    expectNode(div of ("start ", sentinel, span of "x", span of "y", sentinel, " end"))
+    expectNode(div of ("start ", sentinel, sentinel, span of "x", span of "y", sentinel, " end"))
   }
 
   // -- White-box: there is no public path into the forbidden state, so we build it by hand –
@@ -150,6 +151,54 @@ class InserterInvariantSpec extends UnitSpec {
       inserter.lastNode
     }
     assert(thrown.getMessage.contains("nested group not found"))
+  }
+
+  // -- Invariant guard: `adoptContentOf` requires a fresh target context --
+
+  // `NestedGroup` init adopts content into its own new context, before placing its sentinel
+  // right before that content. Adopting into a context that's placed or already has content
+  // would leave the content in the wrong place, or mix it with other content, so the method
+  // fails loudly instead. White-box tripwire.
+
+  it("`InsertContext.adoptContentOf` into a context that's already in use fails loudly") {
+    val el = div()
+    mount(el)
+
+    val sourceSentinel = new SentinelNode
+    sourceSentinel(el) // append to el
+    val sourceCtx = new InsertContext(
+      sentinelNode = sourceSentinel,
+      initialParentNode = el,
+      initialSlotName = ()
+    )
+
+    def freshCtx(): InsertContext = new InsertContext(
+      sentinelNode = new SentinelNode,
+      initialParentNode = el,
+      initialSlotName = ()
+    )
+
+    withClue("target's sentinel is already placed:") {
+      val ctx = freshCtx()
+      ctx.sentinelNode(el) // append to el
+      val thrown = intercept[Exception](ctx.adoptContentOf(sourceCtx))
+      assert(thrown.getMessage.contains("already in use"))
+    }
+
+    withClue("target already has content:") {
+      val ctx = freshCtx()
+      val a = span("a")
+      ctx.contentMap.set(a.ref, a)
+      val thrown = intercept[Exception](ctx.adoptContentOf(sourceCtx))
+      assert(thrown.getMessage.contains("already in use"))
+    }
+
+    withClue("target already had an inserter:") {
+      val ctx = freshCtx()
+      ctx.setNextInserterType(InserterType.SimpleType)
+      val thrown = intercept[Exception](ctx.adoptContentOf(sourceCtx))
+      assert(thrown.getMessage.contains("already in use"))
+    }
   }
 
 }

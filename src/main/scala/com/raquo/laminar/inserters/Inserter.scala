@@ -26,10 +26,10 @@ sealed trait Inserter extends Modifier[ReactiveElement.Base] {
 
   private[laminar] def addToInsertersMap(contentMap: ew.JsMap[dom.Node, DiffableInserter]): Unit
 
-  /** Used by `onMountInsert`. Returns a subscription to cancel on unmount when the inserter
-    * manages ongoing state (dynamic inserters), or `None` when it renders static content once.
+  /** Used by `onMountInsert`, on every mount: render into its spot's context, `ctx`,
+    * replacing or taking over the spot's previous content.
     */
-  private[laminar] def renderOnMount(context: InsertContext, owner: Owner): Option[Subscription]
+  private[laminar] def renderOnMount(ctx: InsertContext): Unit
 }
 
 /** Diffable inserters are used in `children <--` diffing and tracking logic.
@@ -90,7 +90,7 @@ trait DiffableInserter extends Inserter {
   /** Make this item follow `owner`'s lifecycle, without moving it in the DOM.
     * Pre-requisite: this item is placed somewhere.
     */
-  private[laminar] def transferOwner(owner: OwnerNode.Base): Unit
+  private[laminar] def transferToOwner(owner: OwnerNode.Base): Unit
 
   /** Applies to the element(s) currently in this inserter.
     *
@@ -141,16 +141,7 @@ trait Slottable[+Self <: Inserter] { this: Inserter =>
   def withSlotName(slotName: String): Self with Slottable[Self]
 }
 
-trait StaticInserter extends Inserter {
-
-  private[laminar] def renderInContext(ctx: InsertContext): Unit
-
-  /** Note: Static content is rendered once and keeps no ongoing state, so there is nothing to unsubscribe. */
-  override private[laminar] def renderOnMount(context: InsertContext, owner: Owner): Option[Subscription] = {
-    renderInContext(context)
-    None
-  }
-}
+trait StaticInserter extends Inserter
 
 // @TODO[API] Inserter really wants to extend Binder. And yet.
 
@@ -170,27 +161,66 @@ trait StaticInserter extends Inserter {
   * same item, differing only in the slot.
   */
 class DynamicInserter private (
-  core: DynamicInserter.Core,
+  private val core: DynamicInserter.Core,
   slotName: String | Unit
 ) extends DiffableInserter with Slottable[DynamicInserter] {
 
-  /** Owner typically comes from MountContext of the InsertContext parentNode.
+  // #TODO[Cleanup] – this is not used in Laminar, only in tests. Do we need it?
+  /** Exposed for tests: run this inserter's logic directly on `ctx`.
     *
     * #Warning: make sure to cancel the returned subscription when it's time.
     */
-  private[laminar] def renderIntoSharedContext(
-    insertContext: InsertContext,
-    owner: Owner
-  ): Subscription = {
-    insertContext.setCurrentSlotName(slotName) // prepare the shared context for this inserter
-    core.insertFn(insertContext, owner)
+  private[laminar] def unsafeRenderInContext(ctx: InsertContext, owner: Owner): Subscription = {
+    core.insertFn(ctx, owner)
   }
 
-  override private[laminar] def renderOnMount(
-    context: InsertContext,
-    owner: Owner
-  ): Option[Subscription] = {
-    Some(renderIntoSharedContext(context, owner))
+  /** Like any other placement, this places our group (see [[createGroup]] and
+    * [[NestedGroup.moveTo]]) – right after the spot's sentinel, as the spot's only content
+    * item. As a group under the spot's sentinel, it stops and resumes with the spot on its
+    * own, keeping its content.
+    *
+    * When the spot gets a new instance on every mount (`onMountInsert(_ => child <-- s)`),
+    * the new instance takes over the previous one's content (see [[NestedGroup.TakeOverGroup]]).
+    *
+    * #TODO With async readiness (web components), the previous mount's group resumes before
+    *  `fn` runs – see notes/Inserters.md §7 "Async readiness".
+    */
+  override private[laminar] def renderOnMount(ctx: InsertContext): Unit = {
+    val spotSentinelRef = ctx.sentinelNode.ref
+    val parent = ctx.currentParentNode
+    core.nestedGroupOpt.fold {
+      // This dynamic inserter has no nested group yet. Create one that takes over:
+      //  - If we previously rendered another dynamic inserter in this spot, its group,
+      //    with its content.
+      //  - Otherwise, the spot's own content (static nodes, if any).
+      val newGroupPlacement = ctx.contentMap.get(spotSentinelRef.nextSibling) match {
+        case prev: DynamicInserter => NestedGroup.TakeOverGroup(prev.releaseGroup()) // #Note: side effect
+        case _ => NestedGroup.TakeOverContent(ctx)
+      }
+      createGroup(
+        parent = parent,
+        owner = ctx.sentinelNode,
+        placement = newGroupPlacement,
+        newSlotName = slotName, // as-is, because the spot adds no slot
+        asListItem = false
+      )
+      // We took over the spot's previous content, so it's all inside our span now, and nothing
+      // else is left to remove – this just records our group in the spot.
+      ctx.removeAllContent(keepItem = this, nextInserterType = InserterType.SimpleType)
+    } { group =>
+      // Before moving in, so that the spot's previous content unmounts before ours mounts.
+      // If our group is somewhere in that content (even nested in a previous item), it's kept.
+      ctx.removeAllContent(keepItem = this, nextInserterType = InserterType.SimpleType)
+      // If we're in place already, this takes us into the spot (we may have been placed here
+      // by its parent element), in our slot (we may be another slotted view), without DOM work.
+      group.moveTo(
+        newParent = parent,
+        newOwner = ctx.sentinelNode,
+        afterRefOpt = spotSentinelRef,
+        newSlotName = slotName, // as-is, because the spot adds no slot
+        insertAsListItem = false
+      )
+    }
   }
 
   /** Because [[DynamicInserter]]-s can use [[NestedGroup]]-s
@@ -208,32 +238,77 @@ class DynamicInserter private (
       val lastChild = element.ref.lastChild
       ew.Null.asUndefined(lastChild)
     }
+    createOrMoveGroup(
+      parent = element,
+      owner = element,
+      afterRefOpt = afterRefOpt,
+      newSlotName = slotName, // as-is, because a plain `element` parent adds no slot
+      asListItem = false // `children <--` will call .forceTrailingSentinel() if needed
+    )
+  }
+
+  /** Place our group right after `afterRefOpt` (or append it), creating the group on first
+    * placement, or MOVING it seamlessly (no re-mounting) if this inserter already lives
+    * somewhere – applied to an element, as a `children <--` list item, or in an
+    * `onMountInsert` spot.
+    */
+  private def createOrMoveGroup(
+    parent: ReactiveElement.Base,
+    owner: OwnerNode.Base,
+    afterRefOpt: js.UndefOr[dom.Node],
+    newSlotName: String | Unit,
+    asListItem: Boolean
+  ): Unit = {
     core.nestedGroupOpt.fold(
       ifEmpty = {
-        // First placement of this inserter
-        core.nestedGroupOpt = new NestedGroup(
-          sentinelNode = core.sentinelNode,
-          insertFn = core.insertFn
-        )(
-          initialParent = element,
-          initialOwner = element,
-          initiallyPlaceAfterRefOpt = afterRefOpt,
-          initiallyRequiresTrailingSentinel = false, // trailing sentinel is not needed until/unless we move this inserter into `children <--` – call .forceTrailingSentinel() then.
-          initialSlotName = slotName // as-is, because a plain `element` parent adds no slot
+        createGroup(
+          parent = parent,
+          owner = owner,
+          placement = afterRefOpt.fold[NestedGroup.InitialPlacement](NestedGroup.Append)(NestedGroup.After(_)),
+          newSlotName = newSlotName,
+          asListItem = asListItem
         )
       }
     ) { group =>
-      // This inserter instance already lives somewhere (applied to another element, or as a
-      // `children <--` list item). Applying it here (e.g. `element.amend(inserter)`) MOVES it
-      // seamlessly (no re-mounting).
       group.moveTo(
-        newParent = element,
-        newOwner = element,
+        newParent = parent,
+        newOwner = owner,
         afterRefOpt = afterRefOpt,
-        newSlotName = slotName, // as-is, because a plain `element` parent adds no slot
-        insertAsListItem = false
+        newSlotName = newSlotName,
+        insertAsListItem = asListItem
       )
     }
+  }
+
+  private def createGroup(
+    parent: ReactiveElement.Base,
+    owner: OwnerNode.Base,
+    placement: NestedGroup.InitialPlacement,
+    newSlotName: String | Unit,
+    asListItem: Boolean
+  ): Unit = {
+    core.nestedGroupOpt = new NestedGroup(
+      sentinelNode = core.sentinelNode,
+      insertFn = core.insertFn
+    )(
+      initialParent = parent,
+      initialOwner = owner,
+      initialPlacement = placement,
+      initiallyRequiresTrailingSentinel = asListItem,
+      initialSlotName = newSlotName
+    )
+  }
+
+  /** Forget our group, for another inserter's group to take it over in place –
+    * see [[NestedGroup.TakeOverGroup]]. We're no longer placed anywhere after that.
+    * Precondition: our sentinel is in the DOM, so our group exists.
+    */
+  private def releaseGroup(): NestedGroup = {
+    val group = core.nestedGroupOpt.getOrElse(
+      throw new Exception("Can not release group: nested group not found. This is a bug in Laminar.")
+    )
+    core.nestedGroupOpt = js.undefined
+    group
   }
 
   override def withSlotName(newSlotName: String): DynamicInserter = {
@@ -266,43 +341,24 @@ class DynamicInserter private (
   ): Unit = {
     // Own slot wins over the destination list's slot (innermost `Slot` wins).
     val newSlotName = slotName.orElse(listSlotName)
-    core.nestedGroupOpt.fold(
-      ifEmpty = {
-        // First placement of this inserter, or re-placement after its group was torn down
-        // (e.g. a list re-emits this inserter after another list stole it and removed it).
-        // Either way, there is no content to move, so render and mount it afresh.
-        core.nestedGroupOpt = new NestedGroup(
-          sentinelNode = core.sentinelNode,
-          insertFn = core.insertFn
-        )(
-          initialParent = parent,
-          initialOwner = listSentinelNode,
-          initiallyPlaceAfterRefOpt = afterRef,
-          initiallyRequiresTrailingSentinel = true, // required for nested inserters
-          initialSlotName = newSlotName
-        )
-      }
-    ) { group =>
-      // This inserter instance already lives as a group: elsewhere in this list, in another
-      // list (possibly under the same parent), or applied to a plain element.
-      // Add trailing sentinel for proper tracking inside `children <--`,
-      // then move it seamlessly to its new location.
-      // Note: A move from another place takes the group's span out of that place's walked
-      //       region, so when the previous list later reconciles it never revisits this
-      //       inserter – it does NOT call `removeFromDynamicList` on it. This list manages
-      //       the inserter now.
-      group.moveTo(
-        newParent = parent,
-        newOwner = listSentinelNode,
-        afterRefOpt = afterRef,
-        newSlotName = newSlotName,
-        insertAsListItem = true // ensures trailig sentinel
-      )
-    }
+    // On first placement, or re-placement after our group was torn down (e.g. a list
+    // re-emits this inserter after another list stole it and removed it), there is no content
+    // to move, so we render and mount afresh.
+    // Note: A move from another place takes the group's span out of that place's walked
+    //       region, so when the previous list later reconciles it never revisits this
+    //       inserter – it does NOT call `removeFromDynamicList` on it. This list manages
+    //       the inserter now.
+    createOrMoveGroup(
+      parent = parent,
+      owner = listSentinelNode,
+      afterRefOpt = afterRef,
+      newSlotName = newSlotName,
+      asListItem = true // trailing sentinel is required for list items
+    )
   }
 
-  override private[laminar] def transferOwner(owner: OwnerNode.Base): Unit = {
-    core.nestedGroupOpt.foreach(_.leadingSentinel.transferOwner(owner))
+  override private[laminar] def transferToOwner(owner: OwnerNode.Base): Unit = {
+    core.nestedGroupOpt.foreach(_.leadingSentinel.transferToOwner(owner))
   }
 
   override private[laminar] def removeFromDynamicList(

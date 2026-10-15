@@ -2,10 +2,9 @@ package com.raquo.laminar.inserters
 
 import com.raquo.airstream.ownership._
 import com.raquo.laminar.domapi.DomApi
-import com.raquo.laminar.nodes.{ChildNode, OwnerNode, ReactiveElement, SentinelNode}
+import com.raquo.laminar.nodes.{OwnerNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
 
-import scala.scalajs.js
 import scala.scalajs.js.|
 
 final class NestedGroup(
@@ -14,7 +13,7 @@ final class NestedGroup(
 )(
   initialParent: ReactiveElement.Base, // This group can be moved. See `nestedInsertContext.currentParentNode` for current value.
   initialOwner: OwnerNode.Base,
-  initiallyPlaceAfterRefOpt: js.UndefOr[dom.Node], // initial sentinel node mounting point
+  initialPlacement: NestedGroup.InitialPlacement, // where the leading sentinel goes
   initiallyRequiresTrailingSentinel: Boolean, // true if rendering this group nested inside `children <--`
   initialSlotName: String | Unit
 ) {
@@ -23,36 +22,77 @@ final class NestedGroup(
 
   // -- Init sequence --
 
-  // A. Reserve insertion spot. From now on, the sentinel follows `initialOwner`'s lifecycle.
+  // A. Create our context. Adopted content follows our sentinel's lifecycle from now on.
+  //    Our sentinel is not placed yet, so nothing activates until step C.
 
-  insertOrAppendChild(
-    parent = initialParent,
-    owner = initialOwner,
-    newChild = leadingSentinel,
-    afterRefOpt = initiallyPlaceAfterRefOpt,
-    slotName = initialSlotName
-  )
-
-  private val nestedInsertContext: InsertContext = {
-    val ctx = InsertContext.unsafeMakeReservedSpotContext(
+  private[inserters] val nestedInsertContext: InsertContext = {
+    val ctx = new InsertContext(
       sentinelNode = leadingSentinel,
       initialParentNode = initialParent,
       initialSlotName = initialSlotName
     )
+    // #Note – adoptContentOf is a side effect.
+    initialPlacement match {
+      case NestedGroup.TakeOverContent(sourceCtx) =>
+        ctx.adoptContentOf(sourceCtx)
+      case NestedGroup.TakeOverGroup(sourceGroup) =>
+        // Stop it first, so that it can't react to anything while we take over.
+        sourceGroup.nestedSubscription.kill()
+        ctx.adoptContentOf(sourceGroup.nestedInsertContext)
+      case _ =>
+        ()
+    }
     ctx
   }
 
-  if (initiallyRequiresTrailingSentinel) {
-    ensureTrailingSentinel()
-  }
-
-  // B. Create subscription to run this inserter's logic
+  // B. Create subscription to run this inserter's logic. It's prepended ahead of adopted
+  //    content, so when our sentinel mounts, this inserter updates the content before it mounts.
 
   private val nestedSubscription: DynamicSubscription = {
     DynamicSubscription.unsafe(
       leadingSentinel.dynamicOwner,
-      activate = owner => insertFn(nestedInsertContext, owner)
+      activate = owner => insertFn(nestedInsertContext, owner),
+      prepend = true
     )
+  }
+
+  // C. Reserve insertion spot. From now on, the sentinel follows `initialOwner`'s lifecycle.
+
+  {
+    initialPlacement.afterRef.fold(
+      ifEmpty = {
+        DomApi.appendChild(
+          parent = initialParent,
+          owner = initialOwner,
+          child = leadingSentinel,
+          slotName = initialSlotName
+        )
+      }
+    ) { afterRef =>
+      DomApi.insertChildAfter(
+        parent = initialParent,
+        owner = initialOwner,
+        newChild = leadingSentinel,
+        referenceChildRef = afterRef,
+        slotName = initialSlotName
+      )
+    }
+  }
+
+  // D. Remove the group we took over, if any. It's stopped and empty, and we're in its place.
+  //    Adopted content goes in our slot, as if we had rendered it (last write wins).
+
+  initialPlacement match {
+    case NestedGroup.TakeOverGroup(sourceGroup) =>
+      sourceGroup.removeSentinels()
+      applySlot(initialSlotName)
+    case NestedGroup.TakeOverContent(_) =>
+      applySlot(initialSlotName)
+    case _ => ()
+  }
+
+  if (initiallyRequiresTrailingSentinel) {
+    ensureTrailingSentinel()
   }
 
   // --
@@ -77,8 +117,10 @@ final class NestedGroup(
     *
     * This is the single entry point for every re-placement of an existing group.
     *
-    * Whatever the group's previous placement, it ends up in the shape and lifecycle order
-    * that it would have had if it was created at its new place.
+    * Whatever the group's previous placement, it ends up in the lifecycle order that it would
+    * have had if it was created at its new place. Its shape too, except that once a group has
+    * been a `children <--` list item, it keeps its trailing sentinel even when it moves out of
+    * the list (a superfluous end marker – harmless).
     *
     * @param newSlotName already resolved against the group's own slot (innermost wins)
     * @param insertAsListItem  true if the new place is a `children <--` list
@@ -117,18 +159,28 @@ final class NestedGroup(
     // Our leading sentinel is in this parent, so `lastChild` is never null.
     var reference = afterRefOpt.getOrElse(parentRef.lastChild)
     val lastRef = lastNode
-    var node: dom.Node = leadingSentinel.ref
-    var continue = true
-    while (continue) {
-      val nextNode = node.nextSibling // capture before `insertAfter` moves `node` away
-      continue = node ne lastRef
-      DomApi.raw.insertAfter(
-        parent = parentRef,
-        newChild = node,
-        referenceChild = reference
-      )
-      reference = node
-      node = nextNode
+    // Right after `reference` already, or asked to go right after our own last node, which is
+    // where we are. Re-inserting our nodes in place would only cause needless DOM mutations
+    // (e.g. web components' disconnected / connected callbacks).
+    val alreadyInPlace = {
+      (leadingSentinel.ref.previousSibling eq reference) || (reference eq lastRef)
+    }
+    if (alreadyInPlace) {
+      // Do nothing – this NestedGroup is already located at its desired location.
+    } else {
+      var node: dom.Node = leadingSentinel.ref
+      var continue = true
+      while (continue) {
+        val nextNode = node.nextSibling // capture before `insertAfter` moves `node` away
+        continue = node ne lastRef
+        DomApi.raw.insertAfter(
+          parent = parentRef,
+          newChild = node,
+          referenceChild = reference
+        )
+        reference = node
+        node = nextNode
+      }
     }
     // Re-affirm slot, following last-write-wins principle, same as `moveToParent`.
     applySlot(newSlotName)
@@ -221,47 +273,58 @@ final class NestedGroup(
     // node), tearing down any per-item lifecycle. The context knows its own content type,
     // so this one call picks the right teardown strategy.
     // Kept items are left in the parent, exactly where this group's span was.
-    nestedInsertContext.clearPreviousInserterContent(
-      replaceContentMapWithSingleNode = js.undefined,
-      nextInserterType = js.undefined,
-      keepItem = keepItem,
-      newKeptItemOwner = newKeptItemOwner
-    )
+    nestedInsertContext.removeAllContent(keepItem = keepItem, newKeptItemOwner = newKeptItemOwner)
 
-    // Remove the sentinel nodes from the parent DOM. Use the CURRENT parent (the group may
-    // have been moved to a different list since it was created). Removing the leading
-    // sentinel unmounts it, but there is nothing left in its owner by now.
+    removeSentinels()
+  }
+
+  /** Remove our sentinel nodes from the DOM, once we're stopped and have no content left.
+    * Removing the leading sentinel unmounts it, but there is nothing left in its owner.
+    */
+  private def removeSentinels(): Unit = {
+    // The CURRENT parent: the group may have been moved since it was created.
     val currentParent = nestedInsertContext.currentParentNode
-    DomApi.removeChild(parent = currentParent, child = nestedInsertContext.sentinelNode)
+    DomApi.removeChild(parent = currentParent, child = leadingSentinel)
     nestedInsertContext.trailingSentinelNodeOpt.foreach { trailingSentinel =>
       DomApi.removeChild(parent = currentParent, child = trailingSentinel)
     }
   }
+}
 
-  private def insertOrAppendChild(
-    parent: ReactiveElement.Base,
-    owner: OwnerNode.Base,
-    newChild: ChildNode.Base,
-    afterRefOpt: dom.Node | Unit,
-    slotName: String | Unit
-  ): Unit = {
-    afterRefOpt.fold(
-      ifEmpty = {
-        DomApi.appendChild(
-          parent = parent,
-          owner = owner,
-          child = newChild,
-          slotName = slotName
-        )
-      }
-    ) { afterRef =>
-      DomApi.insertChildAfter(
-        parent = parent,
-        owner = owner,
-        newChild = newChild,
-        referenceChildRef = afterRef,
-        slotName = slotName
-      )
-    }
+object NestedGroup {
+
+  /** Where a new group's leading sentinel goes. */
+  sealed trait InitialPlacement {
+
+    /** The node to put the leading sentinel right after, or None to append it to the parent. */
+    val afterRef: Option[dom.Node]
+  }
+
+  /** At the end of the parent. */
+  case object Append extends InitialPlacement {
+    override val afterRef: Option[dom.Node] = None
+  }
+
+  /** Right after `ref`. */
+  final case class After(ref: dom.Node) extends InitialPlacement {
+    override val afterRef: Option[dom.Node] = Some(ref)
+  }
+
+  /** In place of `ctx`'s content: the group takes it over, leaving it where it is in the DOM,
+    * without re-mounting it. See [[InsertContext.adoptContentOf]].
+    */
+  final case class TakeOverContent(ctx: InsertContext) extends InitialPlacement {
+    // Right before the adopted content – see `currentContentInsertersFromDom`.
+    override val afterRef: Option[dom.Node] = Some(ctx.sentinelNode.ref)
+  }
+
+  /** In place of `group`: like [[TakeOverContent]] with `group`'s content, but also stops
+    * `group`'s inserter first, and removes `group` (now empty) from the DOM afterwards.
+    *
+    * #Warning: the caller must forget `group` – it's dead now.
+    */
+  final case class TakeOverGroup(group: NestedGroup) extends InitialPlacement {
+    // Right before the adopted content – see `currentContentInsertersFromDom`.
+    override val afterRef: Option[dom.Node] = Some(group.leadingSentinel.ref)
   }
 }

@@ -152,7 +152,7 @@ class SlotRetainedContentSpec extends UnitSpec {
       mount(host)
       tracker.assertEvents(_.mounted("A")).clear()
       a.ref.getAttribute("slot") shouldBe "prefix"
-      expectNode(div.of(sentinel, span.of("A", slot is "prefix"), sentinel))
+      expectNode(div.of(sentinel, sentinel, span.of("A", slot is "prefix"), sentinel))
     }
 
     withClue("Remount the same children without a Slot: ") {
@@ -162,7 +162,7 @@ class SlotRetainedContentSpec extends UnitSpec {
       mount(host)
       tracker.assertEvents(_.mounted("A")).clear()
       a.ref.getAttribute("slot") shouldBe null
-      expectNode(div.of(sentinel, span.of("A"), sentinel))
+      expectNode(div.of(sentinel, sentinel, span.of("A"), sentinel))
     }
   }
 
@@ -252,7 +252,7 @@ class SlotRetainedContentSpec extends UnitSpec {
       mount(host)
       tracker.assertEvents(_.mounted("A")).clear()
       a.ref.getAttribute("slot") shouldBe "prefix"
-      expectNode(div.of(sentinel, span.of("A", slot is "prefix")))
+      expectNode(div.of(sentinel, sentinel, span.of("A", slot is "prefix")))
     }
 
     withClue("Remount without a Slot clears the slot: ") {
@@ -262,7 +262,7 @@ class SlotRetainedContentSpec extends UnitSpec {
       mount(host)
       tracker.assertEvents(_.mounted("A")).clear()
       a.ref.getAttribute("slot") shouldBe null
-      expectNode(div.of(sentinel, span.of("A")))
+      expectNode(div.of(sentinel, sentinel, span.of("A")))
     }
 
     withClue("Remount into a different Slot updates the slot: ") {
@@ -272,7 +272,66 @@ class SlotRetainedContentSpec extends UnitSpec {
       mount(host)
       tracker.assertEvents(_.mounted("A")).clear()
       a.ref.getAttribute("slot") shouldBe "suffix"
-      expectNode(div.of(sentinel, span.of("A", slot is "suffix")))
+      expectNode(div.of(sentinel, sentinel, span.of("A", slot is "suffix")))
+    }
+  }
+
+  it("re-slots the content that a fresh `child <--` in a different Slot takes over on remount") {
+    // The content is retained without a new emission (it's a stream), but it's in the new
+    // inserter now, so it must go where that inserter goes, like the inserter's own content.
+    val tracker = createEventTracker()
+    val bus = EventBus[HtmlElement]()
+    val a = tracker.createSpan("A")
+    tracker.clear()
+    var slotName = "prefix"
+    val host = div(onMountInsert { _ =>
+      new Slot(slotName)(child <-- bus.events).head
+    })
+
+    withClue("Initial slot: ") {
+      mount(host)
+      bus.emit(a)
+      tracker.assertEvents(_.mounted("A")).clear()
+      a.ref.getAttribute("slot") shouldBe "prefix"
+      expectNode(div.of(sentinel, sentinel, span.of("A", slot is "prefix")))
+    }
+
+    withClue("Remount a fresh `child <--` in a different Slot: it takes over A, in its slot: ") {
+      unmount()
+      tracker.assertEvents(_.unmounted("A")).clear()
+      slotName = "suffix"
+      mount(host)
+      tracker.assertEvents(_.mounted("A")).clear()
+      a.ref.getAttribute("slot") shouldBe "suffix"
+      expectNode(div.of(sentinel, sentinel, span.of("A", slot is "suffix")))
+    }
+  }
+
+  it("re-slots the static content that a `child <--` in a different Slot takes over on remount") {
+    val tracker = createEventTracker()
+    val bus = EventBus[HtmlElement]()
+    val a = tracker.createSpan("A")
+    tracker.clear()
+    var useChild = false
+    val host = div(onMountInsert { _ =>
+      if (useChild) new Slot("suffix")(child <-- bus.events).head else new Slot("prefix")(a).head
+    })
+
+    withClue("Initial slot: ") {
+      mount(host)
+      tracker.assertEvents(_.mounted("A")).clear()
+      a.ref.getAttribute("slot") shouldBe "prefix"
+      expectNode(div.of(sentinel, span.of("A", slot is "prefix")))
+    }
+
+    withClue("Remount with a `child <--` in a different Slot: it takes over A, in its slot: ") {
+      unmount()
+      tracker.assertEvents(_.unmounted("A")).clear()
+      useChild = true
+      mount(host)
+      tracker.assertEvents(_.mounted("A")).clear()
+      a.ref.getAttribute("slot") shouldBe "suffix"
+      expectNode(div.of(sentinel, sentinel, span.of("A", slot is "suffix")))
     }
   }
 
