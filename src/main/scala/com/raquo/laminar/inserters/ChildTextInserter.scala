@@ -12,7 +12,7 @@ object ChildTextInserter {
     textSource: Observable[Component],
     renderable: RenderableText[Component]
   ): DynamicInserter = {
-    new DynamicInserter(
+    DynamicInserter(
       insertFn = (ctx, owner) => {
         var maybeTextNode: js.UndefOr[TextNode] = js.undefined
         textSource.foreach { newValue =>
@@ -44,7 +44,7 @@ object ChildTextInserter {
     textSource: Observable[Option[Component]],
     renderable: RenderableText[Component]
   ): DynamicInserter = {
-    new DynamicInserter(
+    DynamicInserter(
       insertFn = (ctx, owner) => {
         var maybeTextNode: js.UndefOr[TextNode] = js.undefined
         textSource.foreach { newValueOpt =>

@@ -32,6 +32,10 @@ To be clear, in addition to the final DOM state we generally want to assert the 
 
 Assertion messages should include enough details to pinpoint and diagnose the issue effectively if they fail.
 
+## REFERENCE tests
+
+When a test expects an inserter to behave like something that already works (usually a plain element, per [Inserters.md](Inserters.md) §1), pair it with a `REFERENCE: …` test that runs the same scenario with that baseline, differing in one thing only. It shows where the expectations come from, and it should pass before and after any fix – if it fails, the scenario is wrong, not the inserter.
+
 ## DOM shape and error paths
 
 - Pair event assertions with `expectNode(...)` for DOM structure (`sentinel`, `div of "x"`, …).

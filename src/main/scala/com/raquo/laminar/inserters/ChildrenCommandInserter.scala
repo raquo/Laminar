@@ -29,7 +29,7 @@ object ChildrenCommandInserter {
     renderableNode: RenderableNode[Component],
     initialSlotName: String | Unit
   ): DynamicInserter = {
-    new DynamicInserter(
+    DynamicInserter(
       insertFn = (ctx, owner) => {
         if (!ctx.lastInserterType.contains(InserterType.ChildrenCommandType)) {
           // Clear content left by a previous non-command inserter.

@@ -32,7 +32,7 @@ A plain Laminar element (`val el = div(...)`) can be referenced by multiple pare
 
 Concretely, the analogy dictates:
 
-- **Identity is stable.** The same inserter `val` placed in a new location is _moved_, not rebuilt. (`DynamicInserter.apply` / `addToDynamicList` detect an already-placed group and call `NestedGroup.moveTo` instead of constructing.)
+- **Identity is stable.** The same inserter `val` placed in a new location is _moved_, not rebuilt. (`DynamicInserter.apply` / `addToDynamicList` detect an already-placed group and call `NestedGroup.moveTo` instead of constructing.) This includes its slotted views: `Slot("p")(dyn)` is the same item as `dyn`, differing only in the slot, just like `Slot("p")(el)` and `el` (§9, `InserterIdentitySpec`).
 - **A move carries current content, and only current content.** Moving a `div` relocates the children it currently has — it does not reclaim children that were previously removed or stolen from it. Moving a group relocates exactly the nodes currently in its span. See §5.
 - **A seamless move does not re-mount.** When an element/group always has an active parent throughout the transition, its subscriptions/owner are _transferred_, not torn down and rebuilt, so no unmount/mount fires. See §6.
 - **Last write wins for a contested node.** If two hosts both want the same node, whichever acts last owns it — exactly as re-parenting a plain element to B removes it from A. See §4.
@@ -226,6 +226,7 @@ Special cases:
 
 - **`SlottableChildrenInserter` is the only non-`DiffableInserter`.** It has no stable unique identity (no sentinel, first content node not unique), so it stays transparent to diffing: it writes its nodes _individually_ into the map (as bare nodes, or `SlottableChildInserter` wrappers if slotted) rather than itself. The diff then handles them as ordinary nodes. `NestedInsertersSpec` "static seq item" and the mutable-collection resilience test cover it.
 - **`SlottableChildInserter`'s `stableFirstNode` is an intentional abstraction leak** — it equals the wrapped node's `ref`, colliding with the bare `ChildNode`'s identity. Tolerated because the only difference is the slot, and `updateChildren`'s same-inserter branch always re-applies the incoming inserter's slot for exactly this reason.
+- **A `DynamicInserter`'s slotted views share its identity the same way.** `withSlotName` returns a new `DynamicInserter` over the same `DynamicInserter.Core` (`insertFn`, sentinel, current group), with its own slot name. So all views have the same `stableFirstNode`, and placing any of them places the one group. Each view's methods resolve the slot from that view's own slot name.
 - **`text <--` reuses `ChildInserter.switchToChild`** for structural changes but updates `textContent` in place on subsequent same-node emissions (no node churn).
 
 ---
@@ -246,7 +247,7 @@ Slotting applies to elements only. The other node types opt out explicitly:
 
 There are two independent mechanisms:
 
-1. **`Slot(name)(...)`** — the web-component slot destination. `Slot.apply` copies each inserter with `withSlotName(name)`, so on insertion the destination applies `name` to the child (`applySlot`). Call this the _Slot-applied_ slot; the element records it in `_appliedSlotName`.
+1. **`Slot(name)(...)`** — the web-component slot destination. `Slot.apply` makes a slotted view of each inserter with `withSlotName(name)` (same identity as the inserter, §8), so on insertion the destination applies `name` to the child (`applySlot`). Call this the _Slot-applied_ slot; the element records it in `_appliedSlotName`.
 2. **`slot := "x"` / `slot <-- signal`** — the user setting the `slot` attribute directly. `SlotHtmlProp.set` writes the attribute AND calls `forgetAppliedSlotName()`, clearing `_appliedSlotName` so the Slot no longer regards itself as the manager.
 
 **Between these two it is last-write-wins** (`ReactiveElement._appliedSlotName` scaladoc says so explicitly; `SlotAttributeStealingSpec` pins it — "Ownership is last-write-wins, like element-stealing"). Concretely:

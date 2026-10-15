@@ -132,8 +132,11 @@ trait DiffableInserter extends Inserter {
 
 trait Slottable[+Self <: Inserter] { this: Inserter =>
 
-  /** Create a copy of the inserter that slots its content into `slotName`.
+  /** Create a view of the inserter that slots its content into `slotName`.
     * Used by [[com.raquo.laminar.nodes.Slot]] to slot content into web components.
+    *
+    * The view keeps the inserter's identity: it inserts the same content, and placing
+    * either one places that content, like placing the same element.
     */
   def withSlotName(slotName: String): Self with Slottable[Self]
 }
@@ -161,10 +164,13 @@ trait StaticInserter extends Inserter {
   * Note: If you DO provide initialContext, its parentNode MUST always
   * be the same `element` that you apply this Modifier to.
   *
-  * @param insertFn Called every time this inserter is mounted.
+  * Like an element, a dynamic inserter has one identity and one placement: placing it
+  * again moves it. Its slotted views ([[withSlotName]]) share that identity
+  * ([[DynamicInserter.Core]]), so e.g. `Slot("p")(inserter)` and `inserter` are the
+  * same item, differing only in the slot.
   */
-class DynamicInserter(
-  insertFn: (InsertContext, Owner) => Subscription,
+class DynamicInserter private (
+  core: DynamicInserter.Core,
   slotName: String | Unit
 ) extends DiffableInserter with Slottable[DynamicInserter] {
 
@@ -177,7 +183,7 @@ class DynamicInserter(
     owner: Owner
   ): Subscription = {
     insertContext.setCurrentSlotName(slotName) // prepare the shared context for this inserter
-    insertFn(insertContext, owner)
+    core.insertFn(insertContext, owner)
   }
 
   override private[laminar] def renderOnMount(
@@ -202,12 +208,12 @@ class DynamicInserter(
       val lastChild = element.ref.lastChild
       ew.Null.asUndefined(lastChild)
     }
-    nestedGroupOpt.fold(
+    core.nestedGroupOpt.fold(
       ifEmpty = {
         // First placement of this inserter
-        nestedGroupOpt = new NestedGroup(
-          sentinelNode = sentinelNode,
-          insertFn = insertFn
+        core.nestedGroupOpt = new NestedGroup(
+          sentinelNode = core.sentinelNode,
+          insertFn = core.insertFn
         )(
           initialParent = element,
           initialOwner = element,
@@ -231,7 +237,7 @@ class DynamicInserter(
   }
 
   override def withSlotName(newSlotName: String): DynamicInserter = {
-    new DynamicInserter(insertFn, newSlotName)
+    new DynamicInserter(core, newSlotName)
   }
 
   override private[laminar] def applySlot(
@@ -239,19 +245,15 @@ class DynamicInserter(
     listSlotName: String | Unit
   ): Unit = {
     // Own slot wins over the destination list's slot (innermost `Slot` wins).
-    nestedGroupOpt.foreach(_.applySlot(slotName.orElse(listSlotName)))
+    core.nestedGroupOpt.foreach(_.applySlot(slotName.orElse(listSlotName)))
   }
 
   // -- Nested groups support --
 
-  private var nestedGroupOpt: js.UndefOr[NestedGroup] = js.undefined
-
-  private val sentinelNode: SentinelNode = new SentinelNode
-
-  override private[laminar] val stableFirstNode: dom.Node = sentinelNode.ref
+  override private[laminar] val stableFirstNode: dom.Node = core.sentinelNode.ref
 
   override private[laminar] def lastNode: dom.Node = {
-    nestedGroupOpt
+    core.nestedGroupOpt
       .map(_.lastNode)
       .getOrElse(throw new Exception("Can not get lastNode: nested group not found. This is a bug in Laminar."))
   }
@@ -264,14 +266,14 @@ class DynamicInserter(
   ): Unit = {
     // Own slot wins over the destination list's slot (innermost `Slot` wins).
     val newSlotName = slotName.orElse(listSlotName)
-    nestedGroupOpt.fold(
+    core.nestedGroupOpt.fold(
       ifEmpty = {
         // First placement of this inserter, or re-placement after its group was torn down
         // (e.g. a list re-emits this inserter after another list stole it and removed it).
         // Either way, there is no content to move, so render and mount it afresh.
-        nestedGroupOpt = new NestedGroup(
-          sentinelNode = sentinelNode,
-          insertFn = insertFn
+        core.nestedGroupOpt = new NestedGroup(
+          sentinelNode = core.sentinelNode,
+          insertFn = core.insertFn
         )(
           initialParent = parent,
           initialOwner = listSentinelNode,
@@ -300,7 +302,7 @@ class DynamicInserter(
   }
 
   override private[laminar] def transferOwner(owner: OwnerNode.Base): Unit = {
-    nestedGroupOpt.foreach(_.leadingSentinel.transferOwner(owner))
+    core.nestedGroupOpt.foreach(_.leadingSentinel.transferOwner(owner))
   }
 
   override private[laminar] def removeFromDynamicList(
@@ -308,13 +310,13 @@ class DynamicInserter(
     keepNestedItem: dom.Node => Boolean,
     newKeptItemOwner: OwnerNode.Base
   ): Unit = {
-    val group = nestedGroupOpt.getOrElse(
+    val group = core.nestedGroupOpt.getOrElse(
       throw new Exception("Can not removeFromDynamicList: nested group not found (addToDynamicList was not called first). This is a bug in Laminar.")
     )
     if (group.leadingSentinel.ref.parentNode == parent.ref) {
       // This list still hosts the group's span – a genuine removal – #Note: probably – see below
       group.removeFromParent(keepNestedItem, newKeptItemOwner)
-      nestedGroupOpt = js.undefined
+      core.nestedGroupOpt = js.undefined
     } else {
       // The group was already moved to a different parent, stolen by its new host, so there is
       // nothing to remove here (like DomApi.removeChild is a no-op when the parent no longer
@@ -334,4 +336,34 @@ class DynamicInserter(
     }
   }
 
+}
+
+object DynamicInserter {
+
+  /** The identity and placement state shared by an inserter and all of its slotted views.
+    *
+    * We do want to share this between both slotted and non-slotted versions of this inserter,
+    * so that if we call `inserter.withSlotName(...)`, we reuse the sentinel node and access
+    * the same nestedGroupOpt, allowing for correct, seamless transitions when switching
+    * between slotted and unslotted versions of this inserter.
+    */
+  final private[inserters] class Core(
+    val insertFn: (InsertContext, Owner) => Subscription
+  ) {
+
+    val sentinelNode: SentinelNode = new SentinelNode
+
+    /** Defined while the inserter is placed as a group – see [[NestedGroup]]. */
+    var nestedGroupOpt: js.UndefOr[NestedGroup] = js.undefined
+  }
+
+  // --
+
+  /** @param insertFn Called every time this inserter is mounted. */
+  def apply(
+    insertFn: (InsertContext, Owner) => Subscription,
+    slotName: String | Unit
+  ): DynamicInserter = {
+    new DynamicInserter(new Core(insertFn), slotName)
+  }
 }

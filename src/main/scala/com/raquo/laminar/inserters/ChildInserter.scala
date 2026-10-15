@@ -15,7 +15,7 @@ object ChildInserter {
     renderable: RenderableNode[Component],
     initialSlotName: String | Unit
   ): DynamicInserter = {
-    new DynamicInserter(
+    DynamicInserter(
       insertFn = (ctx, owner) => {
         var maybeLastSeenChild: js.UndefOr[ChildNode.Base] = js.undefined
         childSource.foreach { newComponent =>

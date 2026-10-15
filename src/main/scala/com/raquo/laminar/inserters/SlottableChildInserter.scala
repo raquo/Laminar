@@ -16,8 +16,9 @@ import scala.scalajs.js.|
   *
   * In theory, ReactiveElement could become Slottable to avoid the need for
   * this wrapper, however this seems undesirable as the slot is a property
-  * of the insertion point / mechanism, not the node. And Slottable-s are
-  * copyable via [[Slottable.withSlotName]], which the elements can't be.
+  * of the insertion point / mechanism, not the node. And a Slottable creates
+  * slotted views of itself via [[Slottable.withSlotName]], which needs a
+  * wrapper for elements: this one, with the same identity as the element.
   *
   * Note that for slots, text nodes should not be allowed as they can not
   * be slotted. That restriction is implemented in the implicit conversion

@@ -25,7 +25,7 @@ object ChildrenInserter {
     renderableInserter: RenderableInserter[Component],
     initialSlotName: String | Unit
   ): DynamicInserter = {
-    new DynamicInserter(
+    DynamicInserter(
       insertFn = (ctx, owner) => {
         childrenSource.foreach { components =>
           switchToChildren(
