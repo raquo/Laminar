@@ -5,7 +5,7 @@ import com.raquo.laminar.domapi.DomApi
 import com.raquo.laminar.inserters.{DynamicInserter, Inserter}
 import com.raquo.laminar.lifecycle.MountContext
 import com.raquo.laminar.modifiers.{Binder, Modifier, Setter}
-import com.raquo.laminar.nodes.{ReactiveElement, ReactiveHtmlElement}
+import com.raquo.laminar.nodes.{ReactiveElement, ReactiveHtmlElement, SentinelNode}
 import org.scalajs.dom
 
 import scala.scalajs.js
@@ -83,6 +83,14 @@ trait MountHooks {
     *
     * Example usage: `onMountInsert(ctx => child <-- someObservable)`. See docs for details.
     *
+    * Don't use `ctx.owner` in anything that outlives the mount: it's killed on unmount, and
+    * it's a different owner on every mount.
+    *
+    * On web components, `fn` runs once the component is ready (see [[DomApi.whenElementReady]]).
+    * If it's not ready yet on remount, the previous mount's content stays in place, but inert
+    * (none of its subscriptions run), until `fn` has run. This should be a very brief moment,
+    * hopefully imperceptible. See "Async readiness (web components)" in notes/Inserters.md
+    *
     * @param ignoreAlreadyMounted If `false`, the `fn` mount callback will be called even if the
     *                             element has already been mounted by the time this modifier is
     *                             added to it.
@@ -94,6 +102,9 @@ trait MountHooks {
   ): Modifier[El] = {
     Modifier[El] { element =>
       var ignoreNextActivation = ignoreAlreadyMounted && ReactiveElement.isActive(element)
+      // Owns the spot's content while we wait for the element (Web Component) to be ready.
+      // Never placed in the DOM, so never active.
+      lazy val parkingOwner = new SentinelNode
       // Dynamic inserter whose content is whatever `fn` returns on each mount.
       // Its position is reserved synchronously (so content lands where expected);
       // only the insertion itself waits until the element is ready.
@@ -110,7 +121,27 @@ trait MountHooks {
               if (awaitingReadyState && ReactiveElement.isActive(element)) {
                 awaitingReadyState = false
                 fn(mountContext).renderOnMount(ctx)
+                // Un-park whatever content is left. No-op if the content wasn't parked.
+                // Why: `renderOnMount` doesn't always re-own it, e.g. `children <--` items kept in place.
+                ctx.transferContentToOwner(ctx.sentinelNode)
               }
+            }
+            if (awaitingReadyState) {
+              // The wait is async, so park the previous mount's content until `fn` has run.
+              // It stays in the DOM, but follows `parkingOwner` subscription lifecycle,
+              // so its subscriptions are not re-started yet.
+              //
+              // Why: like everywhere else, the previous content stays in the DOM until new
+              // content replaces or takes it over. Normally, `fn` does that before the
+              // content mounts. In case of async web components however, `fn` runs later,
+              // so without parking, the content would mount NOW with the previous mount's
+              // logic (which may use that mount's dead owner), and might then unmount as
+              // soon as `fn` replaces it.
+              //
+              // Safe: our subscription is prepended in the spot's owner, so this runs
+              // before that owner activates the content. The content leaves the owner
+              // first, so no events fire.
+              ctx.transferContentToOwner(parkingOwner)
             }
           }
           new Subscription(

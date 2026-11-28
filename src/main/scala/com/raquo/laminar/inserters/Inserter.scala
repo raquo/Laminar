@@ -181,9 +181,6 @@ class DynamicInserter private (
     *
     * When the spot gets a new instance on every mount (`onMountInsert(_ => child <-- s)`),
     * the new instance takes over the previous one's content (see [[NestedGroup.TakeOverGroup]]).
-    *
-    * #TODO With async readiness (web components), the previous mount's group resumes before
-    *  `fn` runs – see notes/Inserters.md §7 "Async readiness".
     */
   override private[laminar] def renderOnMount(ctx: InsertContext): Unit = {
     val spotSentinelRef = ctx.sentinelNode.ref

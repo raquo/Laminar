@@ -152,6 +152,13 @@ final class InsertContext(
     sourceCtx._lastInserterType = js.undefined
   }
 
+  /** Make all our content follow `owner`'s lifecycle, without moving it in the DOM.
+    * Used to park `onMountInsert` content while its element is not ready.
+    */
+  private[laminar] def transferContentToOwner(owner: OwnerNode.Base): Unit = {
+    currentContentInsertersFromDom.forEach(_.transferToOwner(owner))
+  }
+
   /** Get the inserter in contentMap, or throw if there are multiple inserters there.
     * Precondition: the inserter currently using this context is a single-node inserter.
     */

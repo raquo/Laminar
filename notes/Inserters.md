@@ -202,7 +202,7 @@ If the previous host genuinely _removed_ the group (set `nestedGroupOpt = js.und
 
 ## 7. `onMountInsert` and the shared context
 
-`onMountInsert` is a spot: a `DynamicInserter` applied to the element, whose group is created right away (reserving the position), and whose `insertFn` calls the callback and renders the returned inserter into the spot's context (`Inserter.renderOnMount`), on every mount. As for any group, the spot's own subscription is the first one in its sentinel's owner, ahead of its content, so on remount the callback runs (and the new inserter re-renders) before the retained content mounts. `MountContext.owner` comes from that sentinel's owner, which lives exactly as long as the element is mounted.
+`onMountInsert` is a spot: a `DynamicInserter` applied to the element, whose group is created right away (reserving the position), and whose `insertFn` calls the callback and renders the returned inserter into the spot's context (`Inserter.renderOnMount`), on every mount. As for any group, the spot's own subscription is the first one in its sentinel's owner, ahead of its content, so on remount the callback runs (and the new inserter re-renders) before the retained content mounts – with async readiness too, see "Async readiness" below. `MountContext.owner` comes from that sentinel's owner, which lives exactly as long as the element is mounted.
 
 The spot's context persists across mounts, which gives intuitive persistence: `onMountInsert(_ => child <-- stream)` keeps the last emitted child in the DOM across unmount/remount. Static content (`onMountInsert(_ => el)`, a `Seq` of nodes) is rendered into the spot's context directly. A dynamic inserter is placed into the spot as a group, the spot's one content item, like a `child <--` child (`DynamicInserter.renderOnMount`). So `onMountInsert(_ => dyn)` has two sentinels: the spot's, then `dyn`'s. When the callback returns a dynamic inserter:
 
@@ -221,8 +221,28 @@ Takeover gives the new inserter the previous content to reconcile against, so on
 - A takeover that tears down a span reports an externally-inserted intruder (§3).
 - A takeover does **not** blindly tear down everything: `children <--` (a,b) → `child <-- b` keeps b mounted and unmounts only a (`InserterTakeoverSpec`). This holds even if b is nested inside one of the list's dynamic items, at any depth: those items are torn down around b (§3 "un-nesting").
 
-### Async readiness (web components) – known bug
-When the element becomes ready asynchronously (`DomApi.whenElementReady`), the callback runs after the spot's content has already resumed. So the previous mount's group resumes too, even if the callback then returns a new inserter, and it renders in the meantime. See §10.
+### Async readiness (web components)
+
+**What "async" means.** Some web components aren't ready as soon as they're in the DOM: their definition may be loaded lazily, and Lit / Shoelace / Stencil components render their own DOM asynchronously, e.g. once Lit's `updateComplete` promise resolves. So `onMount*` hooks wait until the element is defined and reports that it's ready (`DomApi.whenElementReady`, #73), so that e.g. `onMountFocus` can focus it. For plain elements, and for components that are ready already, there's no wait: the callback runs right away, during the mount. With the async kind, it runs later, after the element has mounted.
+
+**The problem.** Take `sl.Card(onMountInsert(_ => child <-- userStream.map(renderUser)))`. On the first mount, the callback returns inserter #1, which renders user A. The card unmounts and later remounts. The spot keeps A in the DOM (see above), and the card's second callback returns a new inserter #2, which takes over A. With sync readiness, #2 does that before A mounts, so A just mounts again, and #1 never runs again. With async readiness, A, and inserter #1 with it, would mount right away, before the callback runs. Until then, #1 keeps rendering `userStream`'s events, even though that mount is over: it may use that mount's `MountContext.owner`, which is dead, and so may anything else the first callback built (wrappers like `div(child <-- ...)`, element bindings). Then #2 takes over content that's already mounted, which unmounts and re-mounts it.
+
+**The goals.**
+
+- `onMountInsert` should be transparent: its content behaves like it would outside of it. E.g. like `div(child <-- stream)` across a remount, the spot keeps the stream's last child until the next event.
+- Async readiness behaves like sync readiness, only later: nothing the previous callback built runs before the callback has run, and then the same events happen, in the same order.
+- The sync path doesn't change.
+
+**The solution: park the spot's content while the wait is async.** When the spot's subscription finds that it has to wait (the callback didn't run synchronously), it moves its content to its own parking owner (`InsertContext.transferContentTo`), a sentinel that's never placed, so never active. The content stays in the DOM, but doesn't mount, so nothing in it runs. This happens before the content would have mounted: the spot's subscription is prepended in its sentinel's owner, so no mount or unmount events fire. Once the callback has rendered, the spot un-parks whatever content is left, moving it back to the spot's sentinel, where it mounts, as it would have on a sync remount. (The new inserter re-owns what it takes over, but static content kept in place, e.g. a static list returned again, is only re-owned by the un-park.) With sync readiness, nothing is parked, and the un-park is a no-op.
+
+Details and caveats:
+
+- **Unmount before ready**: the content stays parked, and the pending callback is skipped. A later mount waits again, or un-parks right after the callback if readiness is sync then.
+- **A parked group placed elsewhere** while waiting moves out of the spot, like any group, and mounts there. The un-park doesn't touch it, unless the callback brings it back.
+- **Stale content during long waits.** Parked content shows its pre-unmount state, and its Laminar handlers and bindings don't run until the callback has run. Within microtasks (plain Lit), nothing is observable. During longer waits (a lazily loaded component definition), the user can see stale content, and native input still works, so uncontrolled state (e.g. a text input's value) can drift from what bindings would set.
+- **Kept static items can mount in a different order** than with sync readiness, if the new list reorders them. The DOM order ends up the same, and each item mounts exactly once, it's the order of mount callbacks that differs. With sync readiness, new items mount as they're inserted, then kept items in the spot's subscription order. With async readiness, new items and the kept items that the render moves mount as they're inserted or moved, in render order, and the other kept items mount on un-park, in DOM order. E.g. `List(a, b, c)`, then `List(c, a, d)` on remount, mounts `d, a, c` with sync readiness, and `c, d, a` with async readiness. Lists whose kept items are never reordered mount in the same order either way. Accepted: matching the sync order would need the render to own its content with the parking owner, a wide change in the inserter algorithms, for a narrow case.
+
+Pinned by `OnMountInsertAsyncSpec` (readiness controlled by the test) and `OnMountInsertAsyncPromiseSpec` (a real `updateComplete` promise).
 
 ### The `setNextInserterType` invariant
 Whenever there is no trailing sentinel, `contentMap` holds **at most one** node. The guard in `setNextInserterType` throws if we ever switch to a trailing-sentinel type while lacking a trailing sentinel but already holding >1 content node (we wouldn't know where the pre-existing content ends). This is structurally unreachable via the public API; `InserterInvariantSpec` pins both the near-miss safety and the white-box guard firing.
@@ -292,7 +312,7 @@ Distinct from the last-write-wins contest above: when a slot could come from an 
 
 ### Known bugs
 
-- **`onMountInsert` with async readiness resumes the previous mount's inserter** (§7). See "Async readiness" in `ISSUES-B-inserter-identity.md`.
+None at the moment.
 
 ---
 
