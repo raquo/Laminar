@@ -94,6 +94,10 @@ with Slottable[SlottableChildInserter] {
     child.transferToOwner(owner)
   }
 
+  override private[laminar] def isOwnedBy(owner: OwnerNode.Base): Boolean = {
+    child.isOwnedBy(owner)
+  }
+
   override def withSlotName(newSlotName: String): SlottableChildInserter = {
     new SlottableChildInserter(child, newSlotName)
   }

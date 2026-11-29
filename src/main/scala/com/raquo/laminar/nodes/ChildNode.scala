@@ -12,17 +12,25 @@ extends ReactiveNode[Ref]
 with StaticInserter
 with DiffableInserter {
 
-  // #TODO[API] Subscription ownership now flows through `maybeOwnerNode` in ReactiveChildNode,
-  //  not through _maybeParent. So tracking this separately is probably redundant now.
+  // #TODO[API] Subscription ownership now flows through the owner, not through the parent.
+  //  So tracking the parent separately is probably redundant now.
   //   - This would also be a cleaner separation – the Laminar structure cares about ownership,
   //     the raw DOM / DomApi structures (also) cares about parent-child relationship.
   //   - #Note we could probably reimplement `maybeParent` just by looking at `maybeOwnerNode`
   //      "recursively" (until we run into a non-sentinel node which equals ref.parentNode),
   //      at least if we always use sentinel nodes nested under the parent node.
-  private var _maybeParent: Option[ParentNode.Base] = None
+  // Stored as given to `setParent`, which avoids allocating a separate `Some(parent)`.
+  private var _maybeParentAndOwner: Option[(ParentNode.Base, OwnerNode.Base)] = None
 
   // @deprecated("ChildNode.maybeParent will probably be removed in a future version of Laminar. Try using `node.ref.parentNode` instead. If this does not solve your problem, post your use case in Laminar discord, or file it as an issue in raquo/Laminar.", "18.0.0-M6")
-  def maybeParent: Option[ParentNode.Base] = _maybeParent
+  def maybeParent: Option[ParentNode.Base] = _maybeParentAndOwner.map(_._1)
+
+  /** Whether this node follows `owner`'s lifecycle, i.e. was last placed with that owner. */
+  override private[laminar] def isOwnedBy(owner: OwnerNode.Base): Boolean = {
+    _maybeParentAndOwner.fold(ifEmpty = false) { currentParentAndOwner =>
+      currentParentAndOwner._2 eq owner
+    }
+  }
 
   /**  - Note: Make sure to call [[willSetParent]] before calling this method manually.
     *  - Note: This can be called even if moving element within the same parent.
@@ -35,7 +43,7 @@ with DiffableInserter {
   private[laminar] def setParent(
     maybeNextParentAndOwner: Option[(ParentNode.Base, OwnerNode.Base)]
   ): Unit = {
-    _maybeParent = maybeNextParentAndOwner.map(_._1)
+    _maybeParentAndOwner = maybeNextParentAndOwner
   }
 
   /** This is called as a notification, BEFORE changes to the real DOM or to the Scala DOM tree are applied.

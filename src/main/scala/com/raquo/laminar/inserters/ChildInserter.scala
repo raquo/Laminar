@@ -46,7 +46,13 @@ object ChildInserter {
       ctx.removeAllContent(nextInserterType = InserterType.SimpleType)
     } { newChildNode =>
       maybeLastSeenChild
-        .filter(_.ref == ctx.sentinelNode.ref.nextSibling) // Assert that the prev child node was not moved. Note: nextSibling could be null
+        .filter { prev =>
+          // Assert that the prev child node is still there, and was not stolen by someone else.
+          // Even if it's in the same place in the DOM, if someone else moved it e.g. using
+          // .amend(), it is now outside of the purview of this inserter, and should be left alone.
+          // Note: nextSibling could be null
+          prev.ref == ctx.sentinelNode.ref.nextSibling && ctx.isOwnContent(prev)
+        }
         .fold {
           // Anything that does exist in the DOM, is not ours. Clean it up first.
           // The previous content may already contain `newChildNode` (even nested inside

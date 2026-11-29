@@ -92,6 +92,9 @@ trait DiffableInserter extends Inserter {
     */
   private[laminar] def transferToOwner(owner: OwnerNode.Base): Unit
 
+  /** Whether this item currently follows `owner`'s lifecycle. False if it's not placed. */
+  private[laminar] def isOwnedBy(owner: OwnerNode.Base): Boolean
+
   /** Applies to the element(s) currently in this inserter.
     *
     * DynamicInserter also records the name on its context, so elements it inserts
@@ -190,7 +193,7 @@ class DynamicInserter private (
       //  - If we previously rendered another dynamic inserter in this spot, its group,
       //    with its content.
       //  - Otherwise, the spot's own content (static nodes, if any).
-      val newGroupPlacement = ctx.contentMap.get(spotSentinelRef.nextSibling) match {
+      val newGroupPlacement = ctx.ownedContentMapItemForNode(spotSentinelRef.nextSibling) match {
         case prev: DynamicInserter => NestedGroup.TakeOverGroup(prev.releaseGroup()) // #Note: side effect
         case _ => NestedGroup.TakeOverContent(ctx)
       }
@@ -356,6 +359,10 @@ class DynamicInserter private (
 
   override private[laminar] def transferToOwner(owner: OwnerNode.Base): Unit = {
     core.nestedGroupOpt.foreach(_.leadingSentinel.transferToOwner(owner))
+  }
+
+  override private[laminar] def isOwnedBy(owner: OwnerNode.Base): Boolean = {
+    core.sentinelNode.isOwnedBy(owner)
   }
 
   override private[laminar] def removeFromDynamicList(

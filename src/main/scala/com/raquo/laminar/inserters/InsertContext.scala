@@ -125,6 +125,37 @@ final class InsertContext(
     */
   var contentMap: JsMap[dom.Node, DiffableInserter] = new JsMap()
 
+  /** The owner our content follows instead of [[sentinelNode]] while it's parked
+    * (see [[transferContentToOwner]]).
+    */
+  private var _parkingOwnerOpt: js.UndefOr[OwnerNode.Base] = js.undefined
+
+  /** Whether `item` is still our content: it follows our lifecycle. */
+  private[laminar] def isOwnContent(item: DiffableInserter): Boolean = {
+    item.isOwnedBy(sentinelNode) || _parkingOwnerOpt.exists(item.isOwnedBy)
+  }
+
+  /** Our contentMap item whose span starts at `node`, if any.
+    *
+    * Without a trailing sentinel, nothing in the DOM marks where our span ends, so the DOM
+    * can't tell our content from an item placed again where it already was – e.g. our
+    * content `e`, after `parent.amend(e)` when our span ends the parent. That `e` item still
+    * has an entry in [[contentMap]], but it follows its new owner now, so it's not ours.
+    *
+    * With a trailing sentinel, placing an item anywhere outside our span moves it past our
+    * sentinels, so the DOM alone tells us what's ours. That relies on the trailing sentinel
+    * having been placed right after our own content, which is why [[lastNodeInDom]] checks
+    * ownership too.
+    */
+  private[laminar] def ownedContentMapItemForNode(node: dom.Node): js.UndefOr[DiffableInserter] = {
+    val maybeItem = contentMap.get(node)
+    if (_trailingSentinelNodeOpt.nonEmpty || maybeItem.exists(isOwnContent)) {
+      maybeItem
+    } else {
+      js.undefined
+    }
+  }
+
   /** Take over `sourceCtx`'s content, leaving it in place in the DOM, and leaving `sourceCtx`
     * empty. The content now follows our sentinel's lifecycle. It's not re-mounted, unless
     * our sentinel has a different lifecycle state than `sourceCtx`'s sentinel.
@@ -157,6 +188,7 @@ final class InsertContext(
     */
   private[laminar] def transferContentToOwner(owner: OwnerNode.Base): Unit = {
     currentContentInsertersFromDom.forEach(_.transferToOwner(owner))
+    _parkingOwnerOpt = if (owner eq sentinelNode) js.undefined else owner
   }
 
   /** Get the inserter in contentMap, or throw if there are multiple inserters there.
@@ -179,14 +211,17 @@ final class InsertContext(
     * and singleContentMapItem.lastNode + sentinelNode cover all other possibilities.
     *
     * In case of `singleContentMapItem`, we only use that node if it's actually found in the DOM
-    * after the leading sentinel where it belongs. Otherwise, it's been stolen, so we report
-    * the leading sentinel as the de-facto last node instead.
+    * after the leading sentinel where it belongs, AND is still ours (see [[ownedContentMapItemForNode]]).
+    * Otherwise, it's been stolen, so we report the leading sentinel as the de-facto last node
+    * instead.
     */
   def lastNodeInDom: dom.Node = {
     _trailingSentinelNodeOpt.map(_.ref)
       .orElse {
         singleContentMapItem
-          .filter(_.stableFirstNode == sentinelNode.ref.nextSibling)
+          .filter { item =>
+            item.stableFirstNode == sentinelNode.ref.nextSibling && isOwnContent(item)
+          }
           .map(_.lastNode)
       }
       .getOrElse(sentinelNode.ref)
@@ -271,40 +306,45 @@ final class InsertContext(
   /** Walk this context's span forward from [[sentinelNode]], removing every tracked
     * ([[contentMap]]) item from the DOM except those matching `keepItem`.
     *
-    * @param keepItem Called with each item's `stableFirstNode`, the item's identity (the same
-    *                 key as in [[contentMap]]): the node itself for a plain or slotted node,
-    *                 or the leading sentinel for a dynamic inserter.
+    * The walk only touches tracked nodes that are still ours: a node that has been moved
+    * elsewhere belongs to its new host, and we ignore it. Where the walk stops, and how it
+    * knows what's ours, depends on whether we have a [[_trailingSentinelNodeOpt]]:
+    *  - A trailing sentinel (in `children <--` / `children.command <--`) marks the
+    *    definite end of our content, so:
+    *    - We walk right up to it. A node moved elsewhere is outside our span, so we never
+    *      reach it.
+    *    - We REPORT any node in between the leading and trailing sentinels that we don't
+    *      recognize – we allow external removals from our span, but not external additions.
+    *  - Without a trailing sentinel (in `child <--` / `text <--`), our span has no end marker, so:
+    *    - We stop quietly at the first node that's not ours: it's simply the next sibling
+    *      after our content (we can't tell an intruder from a legitimate following sibling).
+    *    - A tracked node is "ours" only while we still own it (see [[ownedContentMapItemForNode]]):
+    *      its new host may have placed it again right where it was, which leaves the DOM unchanged
+    *      (e.g. using `.amend(el)`)
+    *    - We stop even at a kept item: e.g. the item replacing our content may already sit
+    *      right after our sentinel, and we must not walk into its span, even if it contains
+    *      nodes that we still track, but that it has taken from us.
     *
-    * `keepItem` is also applied recursively inside the removed dynamic items: a kept item is
-    * left in place under the same parent (a dynamic inserter with its whole span and live
-    * subscription), even if the nested group that contained it is torn down. It's transferred
-    * to `newKeptItemOwner` before that happens, so it's not unmounted. This lets the caller
-    * re-insert it seamlessly.
+    * #Note: this does NOT update [[contentMap]] to match the new DOM.
+    *
+    * @param keepItem         Called with each item's `stableFirstNode`, the item's identity (the
+    *                         same key as in [[contentMap]]): the node itself for a plain or
+    *                         slotted node, or the leading sentinel for a dynamic inserter.
+    *
+    *                         `keepItem` is also applied recursively inside the removed dynamic
+    *                         items: a kept item is left in place under the same parent (a dynamic
+    *                         inserter with its whole span and live subscription), even if the
+    *                         nested group that contained it is torn down. It's transferred to
+    *                         `newKeptItemOwner` before that happens, so it's not unmounted. This
+    *                         lets the caller re-insert it seamlessly.
     *
     * @param newKeptItemOwner Typically the caller's own [[sentinelNode]], since that's where
     *                         the caller is going to place the kept items.
     *
-    * #Warning: The caller must promptly place every kept item into the DOM where it belongs,
-    *  and track it there. A kept item is left where it was, untracked by this context – and
-    *  if it came from inside a removed nested group, it's untracked by anyone.
-    *
-    * Where the walk stops depends on whether we have a [[_trailingSentinelNodeOpt]]:
-    *  - With one (`children <--` / `children.command <--`), it marks the definite end of our
-    *    content, so we walk right up to it and REPORT any node in between that we don't
-    *    recognize – we allow external removals from our span, but not external insertions
-    *    into it.
-    *  - Without one (`child <--` / `text <--`), our span has no end marker, so the first
-    *    untracked node is simply the next sibling after our content, and we stop there
-    *    quietly (we can't tell an intruder from a legitimate following sibling). Even if
-    *    it's a kept item: e.g. the item replacing our content may already sit right after
-    *    our sentinel, and we must not walk into its span, even if it contains nodes that
-    *    we still track, but that it has taken from us.
-    *
-    * #Note: Importantly, this walks only over the tracked nodes that are actually in the DOM.
-    *  If some of the tracked nodes have already been moved to a different place, we ignore them –
-    *  presumably they are now being tracked by their new host.
-    *
-    * #Note: this does NOT update [[contentMap]] to match the new DOM.
+    *                         #Warning: The caller must promptly place every kept item into the
+    *                          DOM where it belongs, and track it there. A kept item is left where
+    *                          it was, untracked by this context – and if it came from inside a
+    *                          removed nested group, it's untracked by anyone.
     */
   def removeContentMapNodesFromDom(
     keepItem: dom.Node => Boolean,
@@ -320,8 +360,7 @@ final class InsertContext(
         continue = false
       } else if (keepItem(childRef)) {
         // An item we're keeping. Leave it in place.
-        contentMap
-          .get(childRef)
+        ownedContentMapItemForNode(childRef)
           .fold {
             // The childRef we found in the DOM is an untracked node...
             if (hasTrailingSentinel) {
@@ -342,7 +381,7 @@ final class InsertContext(
             maybeRef = inserter.lastNode.nextSibling
           }
       } else {
-        contentMap.get(childRef).fold {
+        ownedContentMapItemForNode(childRef).fold {
           if (hasTrailingSentinel) {
             // Our content definitively extends to the trailing sentinel, so this untracked
             // node sitting before it is an unauthorized addition. Report it and step over it
@@ -393,7 +432,7 @@ final class InsertContext(
         // Found trailing sentinel – reached the end of our span. Stop.
         nextNode = null
       } else {
-        contentMap.get(node).fold {
+        ownedContentMapItemForNode(node).fold {
           // Found untracked node...
           if (hasTrailingSentinel) {
             // ... before the trailing sentinel: not ours to manage – step over it.
