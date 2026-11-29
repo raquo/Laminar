@@ -462,32 +462,6 @@ object InsertContext {
   private[laminar] val keepNoItems: dom.Node => Boolean = _ => false
 
   // #TODO[Cleanup] – this is not used in Laminar anymore, only in tests. Do we need it?
-  /** Reserve the spot for when we actually insert real nodes later
-    *
-    * @param ownerNode The node whose lifecycle the content of this context will follow –
-    *                  typically `parentNode`. See [[DomApi.appendChild]].
-    */
-  def reserveSpotContext(
-    parentNode: ReactiveElement.Base,
-    ownerNode: OwnerNode.Base
-  ): InsertContext = {
-    val sentinelNode = new SentinelNode
-
-    DomApi.appendChild(
-      parent = parentNode,
-      owner = ownerNode,
-      child = sentinelNode,
-      slotName = ()
-    )
-
-    unsafeMakeReservedSpotContext(
-      sentinelNode = sentinelNode,
-      initialParentNode = parentNode,
-      initialSlotName = ()
-    )
-  }
-
-  // #TODO[Cleanup] – this is not used in Laminar anymore, only in tests. Do we need it?
   /** Reserve the spot for when we actually insert real nodes later.
     *
     * Unsafe: you must make sure yourself that sentinelNode is already

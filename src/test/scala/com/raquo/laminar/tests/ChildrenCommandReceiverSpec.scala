@@ -5,6 +5,7 @@ import com.raquo.laminar.api.L._
 import com.raquo.laminar.domapi.{DomApi, DomError}
 import com.raquo.laminar.fixtures.TestableOwner
 import com.raquo.laminar.inserters.{CollectionCommand, DynamicInserter, InsertContext, Inserter}
+import com.raquo.laminar.nodes.SentinelNode
 import com.raquo.laminar.inserters.CollectionCommand.{Append, Insert, Prepend, Remove, RemoveAll, Replace, ReplaceAll}
 import com.raquo.laminar.utils.UnitSpec
 import org.scalajs.dom
@@ -436,7 +437,9 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
       mount(el)
 
       // Drive the command inserter over a hand-built context so we can inspect its contentMap.
-      val ctx = InsertContext.reserveSpotContext(parentNode = el, ownerNode = el)
+      val sentinelNode = new SentinelNode
+      DomApi.appendChild(parent = el, owner = el, child = sentinelNode, slotName = ())
+      val ctx = InsertContext.unsafeMakeReservedSpotContext(sentinelNode, initialParentNode = el, initialSlotName = ())
       val inserter = children.command <-- commandBus.events
       inserter.unsafeRenderInContext(ctx, owner)
 
