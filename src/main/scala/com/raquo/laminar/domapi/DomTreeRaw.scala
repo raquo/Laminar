@@ -52,8 +52,19 @@ trait DomTreeRaw {
     referenceChild: dom.Node
   ): Option[dom.DOMException] = {
     try {
-      // Note: parent.insertBefore correctly handles the case of `refChild == null`
-      parent.insertBefore(newChild = newChild, refChild = referenceChild.nextSibling)
+      val refChild = if (referenceChild.parentNode eq parent) {
+        referenceChild.nextSibling
+      } else {
+        // - In this branch, `referenceChild` is not a child of parent,
+        //   therefore inserting must fail.
+        // - We use `referenceChild` here instead of `referenceChild.nextSibling`
+        //   as a hack, because this `nextSibling` could legitimately be null
+        //   (which would cause `insertBefore` to append instead of throw),
+        // - So we rely on `insertBefore` throwing its DOMException
+        //   instead of emulating this throw ourselves.
+        referenceChild
+      }
+      parent.insertBefore(newChild = newChild, refChild = refChild)
       None
     } catch {
       case JavaScriptException(e: dom.DOMException) => Some(e)

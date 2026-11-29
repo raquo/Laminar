@@ -250,6 +250,38 @@ class DomApiSpec extends UnitSpec {
     }
   }
 
+  it("insertChildAfter: fails when the reference node is the last child of another parent") {
+    withCollectedAirstreamErrors { errors =>
+      val noSlot: js.UndefOr[String] = js.undefined
+
+      val parent = div(span("in parent"))
+
+      // referenceChild has no next sibling, but it's not a child of parent,
+      // so this must fail like it does above, instead of appending to parent.
+      val referenceChild = span("reference")
+      val _otherContainer = div(referenceChild)
+
+      val newChild = span("new")
+
+      mount(parent)
+
+      val inserted = DomApi.insertChildAfter(
+        parent = parent,
+        owner = parent,
+        newChild = newChild,
+        referenceChildRef = referenceChild.ref,
+        slotName = noSlot
+      )
+
+      assert(!inserted)
+      assertEquals(newChild.maybeParent, None)
+      expectNode(div.of(span of "in parent"))
+
+      assertEquals(errors.size, 1)
+      assert(errors.head.getMessage.contains("NotFoundError"), errors.head.getMessage)
+    }
+  }
+
   describe("deletes html props") {
 
     it("indeterminate") {
