@@ -32,6 +32,39 @@ with DiffableInserter {
     }
   }
 
+  /** Whether following `nextOwner`'s lifecycle would make this node "own itself", i.e.
+    * `nextOwner` is this node, or follows this node's lifecycle through a chain of owners.
+    *
+    * Cheap if `nextOwner` is already our owner: keeping the owner can't create a cycle.
+    * Otherwise, walks up `nextOwner`'s chain of owners.
+    */
+  private[laminar] def wouldOwnItself(nextOwner: OwnerNode.Base): Boolean = {
+    if (isOwnedBy(nextOwner)) {
+      false
+    } else {
+      var current: OwnerNode.Base = nextOwner
+      var result = false
+      var continue = true
+      while (continue) {
+        if (current eq this) {
+          result = true
+          continue = false
+        } else {
+          current match {
+            case currentChild: ChildNode[_] =>
+              currentChild._maybeParentAndOwner match {
+                case Some((_, currentOwner)) => current = currentOwner
+                case None => continue = false // detached: end of the chain
+              }
+            case _ =>
+              continue = false // a RootNode: end of the chain
+          }
+        }
+      }
+      result
+    }
+  }
+
   /**  - Note: Make sure to call [[willSetParent]] before calling this method manually.
     *  - Note: This can be called even if moving element within the same parent.
     *  - Note: This is overridden in [[ReactiveChildNode]] - we use next owner there.

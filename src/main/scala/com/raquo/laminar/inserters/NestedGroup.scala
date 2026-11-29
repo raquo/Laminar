@@ -132,19 +132,28 @@ final class NestedGroup(
     newSlotName: String | Unit,
     insertAsListItem: Boolean
   ): Unit = {
-    if (insertAsListItem) {
-      ensureTrailingSentinel()
-    }
-    val nextParentAndOwner = Some((newParent, newOwner))
-    // Unmounting: stop the inner inserter and unmount the content while it's still in place.
-    leadingSentinel.willSetParent(nextParentAndOwner)
-    if (newParent eq nestedInsertContext.currentParentNode) {
-      moveWithinParent(afterRefOpt, newSlotName)
+    if (leadingSentinel.wouldOwnItself(newOwner)) {
+      // Like moving an element into its own descendant, which the DOM refuses.
+      // Without this check, a move into our own span never ends, and a move into our own
+      // content creates an owner cycle that never unmounts.
+      DomApi.maybeReportDomError(
+        s"Can not move inserter into its own content: `${DomApi.debugPath(leadingSentinel.ref).mkString(" > ")}`"
+      )
     } else {
-      moveToParent(newParent, afterRefOpt, newSlotName)
+      if (insertAsListItem) {
+        ensureTrailingSentinel()
+      }
+      val nextParentAndOwner = Some((newParent, newOwner))
+      // Unmounting: stop the inner inserter and unmount the content while it's still in place.
+      leadingSentinel.willSetParent(nextParentAndOwner)
+      if (newParent eq nestedInsertContext.currentParentNode) {
+        moveWithinParent(afterRefOpt, newSlotName)
+      } else {
+        moveToParent(newParent, afterRefOpt, newSlotName)
+      }
+      // Mounting: the inner inserter updates its content in its new place, then it mounts.
+      leadingSentinel.setParent(nextParentAndOwner)
     }
-    // Mounting: the inner inserter updates its content in its new place, then it mounts.
-    leadingSentinel.setParent(nextParentAndOwner)
   }
 
   /** Reposition this group's span within its current parent. The parent of the group's nodes
