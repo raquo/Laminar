@@ -71,7 +71,7 @@ with Slottable[SlottableChildInserter] {
     listSentinelNode: SentinelNode,
     afterRef: dom.Node,
     listSlotName: String | Unit
-  ): Unit = {
+  ): Boolean = {
     // Cheap common case: a single static node is its own anchor + end, no sentinel.
     DomApi.insertChildAfter(
       parent = parent,

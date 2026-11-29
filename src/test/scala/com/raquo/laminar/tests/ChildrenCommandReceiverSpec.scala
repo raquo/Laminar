@@ -454,7 +454,7 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
         errors.clear()
       }
 
-      withClue("no-op Replace (old node stolen away first):") {
+      withClue("failed Replace (old node stolen away first):") {
         commandBus.writer.onNext(Append(span1))
         assert(ctx.contentMap.has(span1.ref))
         // Steal span1 into another parent, so replaceChild can no longer find it here.
@@ -464,7 +464,11 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
         assert(!ctx.contentMap.has(span2.ref)) // never inserted -> never tracked
         assert(!ctx.contentMap.has(span1.ref)) // stolen old node -> we drop our stale claim
         assert(span1.ref.parentNode == otherParent.ref) // thief keeps it
-        assertEquals(errors.size, 0)
+        // span2 had nowhere to go, which is likely a mistake, so it's reported.
+        assertEquals(errors.size, 1)
+        assert(errors.head.isInstanceOf[DomError])
+        assert(errors.head.getMessage.contains("old node not found in this inserter"), errors.head.getMessage)
+        errors.clear()
       }
 
       withClue("no-op Remove (node stolen away first):") {

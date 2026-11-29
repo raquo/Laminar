@@ -122,8 +122,13 @@ final class NestedGroup(
     * been a `children <--` list item, it keeps its trailing sentinel even when it moves out of
     * the list (a superfluous end marker – harmless).
     *
+    * The move is all or nothing, like a DOM operation: we check everything that could make
+    * it fail before changing anything, and after these checks, its DOM operations can't fail.
+    *
     * @param newSlotName already resolved against the group's own slot (innermost wins)
     * @param insertAsListItem  true if the new place is a `children <--` list
+    * @return Whether the group was moved. If not, the move was refused (the error is
+    *         reported), and nothing changed.
     */
   private[laminar] def moveTo(
     newParent: ReactiveElement.Base,
@@ -131,14 +136,18 @@ final class NestedGroup(
     afterRefOpt: dom.Node | Unit,
     newSlotName: String | Unit,
     insertAsListItem: Boolean
-  ): Unit = {
+  ): Boolean = {
     if (leadingSentinel.wouldOwnItself(newOwner)) {
       // Like moving an element into its own descendant, which the DOM refuses.
       // Without this check, a move into our own span never ends, and a move into our own
       // content creates an owner cycle that never unmounts.
+      // This also rules out moving content elements into their own descendants below.
       DomApi.maybeReportDomError(
         s"Can not move inserter into its own content: `${DomApi.debugPath(leadingSentinel.ref).mkString(" > ")}`"
       )
+      false
+    } else if (!afterRefOpt.forall(NestedGroup.canInsertAfterRef(newParent, _))) {
+      false
     } else {
       if (insertAsListItem) {
         ensureTrailingSentinel()
@@ -153,6 +162,7 @@ final class NestedGroup(
       }
       // Mounting: the inner inserter updates its content in its new place, then it mounts.
       leadingSentinel.setParent(nextParentAndOwner)
+      true
     }
   }
 
@@ -186,7 +196,7 @@ final class NestedGroup(
           parent = parentRef,
           newChild = node,
           referenceChild = reference
-        )
+        ).foreach(DomApi.maybeReportDomError) // can't fail after `moveTo`'s checks
         reference = node
         node = nextNode
       }
@@ -239,14 +249,18 @@ final class NestedGroup(
     // Move content nodes (without unnecessary re-mounting)
     var lastRef: dom.Node = leadingSentinel.ref
     contentInserters.forEach { inserter =>
-      // Note: this calls `moveTo` internally if this nested inserter is dynamic.
-      inserter.addToDynamicList(
+      // - This calls `moveTo` internally if this nested inserter is dynamic.
+      // - This can't fail after `moveTo`'s checks, but if it does (the error is reported),
+      //   we keep placing the rest after the last item we placed.
+      val isPlaced = inserter.addToDynamicList(
         parent = newParent,
         listSentinelNode = leadingSentinel,
         afterRef = lastRef,
         listSlotName = newSlotName
       )
-      lastRef = inserter.lastNode
+      if (isPlaced) {
+        lastRef = inserter.lastNode
+      }
     }
 
     // Commit the group's new parent and slot on the context. This is what redirects the
@@ -301,6 +315,20 @@ final class NestedGroup(
 }
 
 object NestedGroup {
+
+  /** Whether we can insert right after `afterRef` in `parent`. If not, reports an error like
+    * the DOM's own, which a group checks before changing anything – see [[NestedGroup.moveTo]].
+    */
+  private[inserters] def canInsertAfterRef(parent: ReactiveElement.Base, afterRef: dom.Node): Boolean = {
+    if (afterRef.parentNode eq parent.ref) {
+      true
+    } else {
+      DomApi.maybeReportDomError(
+        s"NotFoundError: Can not place inserter after `${DomApi.debugNodeDescription(afterRef)}`: it's not a child of `${DomApi.debugNodeDescription(parent.ref)}`"
+      )
+      false
+    }
+  }
 
   /** Where a new group's leading sentinel goes. */
   sealed trait InitialPlacement {

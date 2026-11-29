@@ -282,6 +282,204 @@ class DomApiSpec extends UnitSpec {
     }
   }
 
+  it("replaceChild: reports when oldChild is not a child of parent, and changes nothing") {
+    val tracker = createEventTracker()
+    val oldChild = tracker.createSpan("old")
+    val newChild = tracker.createSpan("new")
+    val parent = div(span("in parent"))
+    val otherParent = div(oldChild)
+    tracker.clear()
+    mount(div(parent, otherParent))
+    tracker.assertEvents(_.mounted("old")).clear()
+
+    withCollectedAirstreamErrors { errors =>
+      val replaced = DomApi.replaceChild(
+        parent = parent,
+        owner = parent,
+        oldChild = oldChild,
+        newChild = newChild,
+        slotName = js.undefined
+      )
+      assert(!replaced)
+      assertEquals(errors.size, 1)
+      assert(errors.head.getMessage.contains("NotFoundError"), errors.head.getMessage)
+    }
+    tracker.assertNoEvents.clear()
+    assertEquals(oldChild.maybeParent, Some(otherParent))
+    assertEquals(newChild.maybeParent, None)
+    expectNode(div.of(div.of(span of "in parent"), div.of(span of "old")))
+  }
+
+  it("replaceChild: replacing a node with itself keeps it as it is, and succeeds only if it's in parent") {
+    val tracker = createEventTracker()
+    val child = tracker.createSpan("child")
+    val parent = div(child)
+    val otherParent = div()
+    tracker.clear()
+    mount(div(parent, otherParent))
+    tracker.assertEvents(_.mounted("child")).clear()
+
+    withClue("In parent: succeeds, without re-mounting it or changing its owner") {
+      withCollectedAirstreamErrors { errors =>
+        val replaced = DomApi.replaceChild(
+          parent = parent,
+          owner = otherParent, // ignored
+          oldChild = child,
+          newChild = child,
+          slotName = js.undefined
+        )
+        assert(replaced)
+        assertEquals(errors.size, 0)
+      }
+      tracker.assertNoEvents.clear()
+      assertEquals(child.maybeParent, Some(parent))
+      assert(child.isOwnedBy(parent), "child should still be owned by parent")
+      expectNode(div.of(div.of(span of "child"), div.of()))
+    }
+
+    withClue("Not in parent: reports NotFoundError, and changes nothing") {
+      withCollectedAirstreamErrors { errors =>
+        val replaced = DomApi.replaceChild(
+          parent = otherParent,
+          owner = otherParent,
+          oldChild = child,
+          newChild = child,
+          slotName = js.undefined
+        )
+        assert(!replaced)
+        assertEquals(errors.size, 1)
+        assert(errors.head.getMessage.contains("NotFoundError"), errors.head.getMessage)
+      }
+      tracker.assertNoEvents.clear()
+      assertEquals(child.maybeParent, Some(parent))
+      expectNode(div.of(div.of(span of "child"), div.of()))
+    }
+  }
+
+  it("replaceChild: a refused newChild leaves oldChild in place and mounted") {
+    val tracker = createEventTracker()
+    val oldChild = tracker.createSpan("old")
+    val parent = div(oldChild)
+    // newChild contains parent, so the DOM can't put newChild inside parent.
+    val newChild = tracker.createDiv("new", parent)
+    tracker.clear()
+    mount(div(newChild))
+    tracker.assertEvents(_.mounted("new"), _.mounted("old")).clear()
+
+    withCollectedAirstreamErrors { errors =>
+      val replaced = DomApi.replaceChild(
+        parent = parent,
+        owner = parent,
+        oldChild = oldChild,
+        newChild = newChild,
+        slotName = js.undefined
+      )
+      assert(!replaced)
+      assertEquals(errors.size, 1)
+      assert(errors.head.getMessage.contains("HierarchyRequestError"), errors.head.getMessage)
+    }
+    tracker.assertNoEvents.clear()
+    assertEquals(oldChild.maybeParent, Some(parent))
+    expectNode(div.of(div.of("new", div.of(span of "old"))))
+  }
+
+  it("replaceChild: a refused newChild that hosts parent's shadow root leaves oldChild mounted") {
+    val tracker = createEventTracker()
+    val oldChild = tracker.createSpan("old")
+    val parent = div(oldChild)
+    val newChild = div("host")
+    tracker.clear()
+    mount(newChild)
+    val shadowRoot = newChild.ref.attachShadow(new dom.ShadowRootInit { var mode = dom.ShadowRootMode.open })
+    val shadowRootNode = render(shadowRoot, parent)
+    tracker.assertEvents(_.mounted("old")).clear()
+
+    withCollectedAirstreamErrors { errors =>
+      val replaced = DomApi.replaceChild(
+        parent = parent,
+        owner = parent,
+        oldChild = oldChild,
+        newChild = newChild,
+        slotName = js.undefined
+      )
+      assert(!replaced)
+      assertEquals(errors.size, 1)
+      assert(errors.head.getMessage.contains("HierarchyRequestError"), errors.head.getMessage)
+    }
+    tracker.assertNoEvents.clear()
+    assertEquals(oldChild.maybeParent, Some(parent))
+    shadowRootNode.unmount()
+    tracker.assertEvents(_.unmounted("old")).clear()
+  }
+
+  it("replaceChild: refuses a newChild that contains parent outside the document too") {
+    val oldChild = span("old")
+    val parent = div(oldChild)
+    val newChild = div("new", parent)
+
+    withCollectedAirstreamErrors { errors =>
+      val replaced = DomApi.replaceChild(
+        parent = parent,
+        owner = parent,
+        oldChild = oldChild,
+        newChild = newChild,
+        slotName = js.undefined
+      )
+      assert(!replaced)
+      assertEquals(errors.size, 1)
+      // Laminar's own message: refused before the will-steps, not by the browser.
+      assert(errors.head.getMessage.contains("the new node is or contains the parent"), errors.head.getMessage)
+    }
+    assertEquals(oldChild.maybeParent, Some(parent))
+    expectNode(newChild.ref, div.of("new", div.of(span of "old")))
+  }
+
+  it("isDescendantOf: a detached <a>, whose `host` is a URL's host, is not in the document") {
+    val link = a(href := "https://example.com/").ref
+    assertEquals(link.asInstanceOf[js.Dynamic].host.asInstanceOf[Any], "example.com")
+
+    assert(!DomApi.raw.isDescendantOf(link, dom.document))
+
+    // render() uses isDescendantOf to reject containers that are not in the document.
+    val caught = intercept[Exception] {
+      render(link, span("x"))
+    }
+    assert(caught.getMessage.contains("unmounted container"), caught.getMessage)
+  }
+
+  it("isDescendantOf: looks through nested shadow roots, and a node is not its own descendant") {
+    val outerHost = div().ref
+    val innerHost = div().ref
+    val leaf = span().ref
+    val outerRoot = outerHost.attachShadow(new dom.ShadowRootInit {
+      var mode = dom.ShadowRootMode.open
+    })
+    val innerRoot = innerHost.attachShadow(new dom.ShadowRootInit {
+      var mode = dom.ShadowRootMode.open
+    })
+    outerRoot.appendChild(innerHost)
+    innerRoot.appendChild(leaf)
+
+    withClue("Detached:") {
+      assert(DomApi.raw.isDescendantOf(leaf, innerRoot))
+      assert(DomApi.raw.isDescendantOf(leaf, innerHost))
+      assert(DomApi.raw.isDescendantOf(leaf, outerRoot))
+      assert(DomApi.raw.isDescendantOf(leaf, outerHost))
+      assert(DomApi.raw.isDescendantOf(innerRoot, outerHost))
+      assert(!DomApi.raw.isDescendantOf(leaf, leaf))
+      assert(!DomApi.raw.isDescendantOf(outerHost, leaf))
+      assert(!DomApi.raw.isDescendantOf(leaf, dom.document))
+    }
+
+    withClue("In the document:") {
+      dom.document.body.appendChild(outerHost)
+      assert(DomApi.raw.isDescendantOf(leaf, outerHost))
+      assert(DomApi.raw.isDescendantOf(leaf, dom.document))
+      assert(!DomApi.raw.isDescendantOf(outerHost, leaf))
+      dom.document.body.removeChild(outerHost)
+    }
+  }
+
   describe("deletes html props") {
 
     it("indeterminate") {

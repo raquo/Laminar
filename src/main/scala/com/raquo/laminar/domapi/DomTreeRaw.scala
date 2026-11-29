@@ -2,9 +2,8 @@ package com.raquo.laminar.domapi
 
 import org.scalajs.dom
 
-import scala.annotation.tailrec
 import scala.scalajs.js
-import scala.scalajs.js.JavaScriptException
+import scala.scalajs.js.{JavaScriptException, |}
 
 trait DomTreeRaw {
 
@@ -95,22 +94,65 @@ trait DomTreeRaw {
     parent.childNodes.indexOf(child)
   }
 
-  /** Note: This walks up the real DOM element tree, not the Laminar DOM tree.
-    * See ChildNode.isDescendantOf if you want to walk up Laminar's tree instead.
+  /** Whether `node` is inside `ancestor`, also looking through shadow roots:
+    * a node in a shadow tree is a descendant of the shadow root, its host,
+    * and the host's ancestors. This is how the DOM checks that an insertion
+    * would not create a cycle.
+    *
+    * Note: This checks the real DOM tree, not the Laminar DOM tree.
+    * See [[ChildNode.isDescendantOf]] if you want to walk up Laminar's tree instead.
     */
-  @tailrec final def isDescendantOf(node: dom.Node, ancestor: dom.Node): Boolean = {
-    // @TODO[Performance] Maybe use https://developer.mozilla.org/en-US/docs/Web/API/Node/contains instead (but IE only supports it for Elements)
-    // For children of shadow roots, parentNode is null, but the host property contains a reference to the shadow root
-    val effectiveParentNode = if (node.parentNode != null) {
-      node.parentNode
+  final def isDescendantOf(node: dom.Node, ancestor: dom.Node): Boolean = {
+    // A node and its descendants, even across shadow roots, are either all in a document,
+    // or all not in one. This is O(1) in browsers, and settles the common case of
+    // placing a fresh node into a mounted parent.
+    if (node eq ancestor) {
+      false
+    } else if (isConnected(node) != isConnected(ancestor)) {
+      false
     } else {
-      val maybeShadowHost = node.asInstanceOf[js.Dynamic].selectDynamic("host").asInstanceOf[js.UndefOr[dom.Node]]
-      maybeShadowHost.orNull
+      var current = node
+      var result = false
+      while (!result && current != null) {
+        if (ancestor.contains(current)) {
+          result = true
+        } else {
+          current = shadowRootHost(getRootNode(current)).orNull
+        }
+      }
+      result
     }
-    effectiveParentNode match {
-      case null => false
-      case `ancestor` => true
-      case intermediateParent => isDescendantOf(intermediateParent, ancestor)
+  }
+
+  @inline private[laminar] def shadowRootHost(rootNode: dom.Node): dom.Node | Unit = {
+    if (rootNode.nodeType == dom.Node.DOCUMENT_FRAGMENT_NODE) {
+      // Only ShadowRoot subtype of DocumentFragment has a host property.
+      // BUT – <a> elements do have a `host` field, but they contain the URL host.
+      //       They go into the other branch, along with all other elements.
+      // #TODO[OSS] upstream ShadowRoot type and its host field to scalajs-dom later
+      rootNode.asInstanceOf[js.Dynamic].host.asInstanceOf[dom.Node | Unit]
+    } else {
+      ()
     }
+  }
+
+  // -- Missing scala-js-dom interfaces --
+
+  /** The read-only isConnected property of the Node interface returns a boolean
+    * indicating whether the node is connected (directly or indirectly) to a Document object.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/API/Node/isConnected MDN]]
+    */
+  @inline private[laminar] def isConnected(node: dom.Node): Boolean = {
+    // #TODO[OSS] upstream to scalajs-dom later
+    node.asInstanceOf[js.Dynamic].isConnected.asInstanceOf[Boolean]
+  }
+
+  /** The getRootNode() method of the Node interface returns the context object's root,
+    * which optionally includes the shadow root if it is available.
+    */
+  @inline private[laminar] def getRootNode(node: dom.Node): dom.Node = {
+    // #TODO[OSS] upstream to scalajs-dom later
+    node.asInstanceOf[js.Dynamic].getRootNode().asInstanceOf[dom.Node]
   }
 }

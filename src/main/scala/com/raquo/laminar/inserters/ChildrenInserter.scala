@@ -114,24 +114,34 @@ object ChildrenInserter {
       }
     }
 
+    /** Place nextInserter at the cursor, and return whether that worked.
+      *  - The placement can be refused, e.g. an element moved into its own descendant, or
+      *    an inserter moved into its own content (the error is reported, nothing changes).
+      *  - If `isNewItem`, the item is added to our span, so we count it.
+      */
+    def placeAtCursor(nextInserter: DiffableInserter, isNewItem: Boolean): Boolean = {
+      // @Note: DOM update
+      val placed = nextInserter.addToDynamicList(
+        parent = listParentNode,
+        listSentinelNode = listSentinelNode,
+        afterRef = afterRef,
+        listSlotName = slotName
+      )
+      if (placed && isNewItem) {
+        currentItemCount += 1
+      }
+      placed
+    }
+
     // Map iteration preserves source order without converting the items again.
     nextInsertersMap.forEach { (nextInserter, _) =>
       val foundInserterInPrevMap: Boolean =
         prevContentMap.has(nextInserter.stableFirstNode)
 
-      if (index >= currentItemCount) {
+      val placed = if (index >= currentItemCount) {
         // Overflow – we've consumed all previous items:
         // Just insert nextInserter at the cursor
-        if (!foundInserterInPrevMap) {
-          currentItemCount += 1
-        }
-        // @Note: DOM update
-        nextInserter.addToDynamicList(
-          parent = listParentNode,
-          listSentinelNode = listSentinelNode,
-          afterRef = afterRef,
-          listSlotName = slotName
-        )
+        placeAtCursor(nextInserter, isNewItem = !foundInserterInPrevMap)
       } else {
         if (foundInserterInPrevMap) {
           if (nextInserter.stableFirstNode == prevItemRef) {
@@ -141,6 +151,7 @@ object ChildrenInserter {
             // same node, or the list's slot changed), so reconcile the slot in place.
             // @Note: DOM update
             nextInserter.applySlot(listParentNode, slotName)
+            true // placed
           } else {
             // Item exists, but elsewhere. First remove any items at the cursor that
             // are not in the new list (they are leaving anyway – this often lets us
@@ -158,47 +169,42 @@ object ChildrenInserter {
               // its slot, for all the same reasons (ChildNode <> SlottableChildInserter switch).
               // @Note: DOM update
               nextInserter.applySlot(listParentNode, slotName)
+              true // placed
             } else {
               // Still not in place – this is a MOVE, so we do NOT change the count.
-              // @Note: DOM update
-              nextInserter.addToDynamicList(
-                parent = listParentNode,
-                listSentinelNode = listSentinelNode,
-                afterRef = afterRef,
-                listSlotName = slotName
-              )
+              placeAtCursor(nextInserter, isNewItem = false)
             }
           }
         } else {
           // Brand-new item – insert it at the cursor.
-          currentItemCount += 1
-          // @Note: DOM update
-          nextInserter.addToDynamicList(
-            parent = listParentNode,
-            listSentinelNode = listSentinelNode,
-            afterRef = afterRef,
-            listSlotName = slotName
-          )
+          placeAtCursor(nextInserter, isNewItem = true)
         }
       }
 
-      // Note: nextInserter is now guaranteed to be in the right place.
+      if (placed) {
+        // Note: nextInserter is now in the right place.
 
-      afterRef = nextInserter.lastNode
+        afterRef = nextInserter.lastNode
 
-      // Advance the cursor past the item we just placed.
-      val afterSpan = afterRef.nextSibling
-      if (isContentEnd(afterSpan)) {
-        // Reached the end of our content unexpectedly early:
-        // – found the trailing sentinel, or the end of the DOM
-        // - this is due to external removals of nodes from the DOM
-        // Correct the count; remaining items will hit the overflow
-        // branch above. See the single-node algorithm's note re: issue #120.
-        currentItemCount = index + 1
+        // Advance the cursor past the item we just placed.
+        val afterSpan = afterRef.nextSibling
+        if (isContentEnd(afterSpan)) {
+          // Reached the end of our content unexpectedly early:
+          // – found the trailing sentinel, or the end of the DOM
+          // - this is due to external removals of nodes from the DOM
+          // Correct the count; remaining items will hit the overflow
+          // branch above. See the single-node algorithm's note re: issue #120.
+          currentItemCount = index + 1
+        } else {
+          prevItemRef = afterSpan
+        }
+        index += 1
       } else {
-        prevItemRef = afterSpan
+        // Refused: skip this item, as if it wasn't in the new list. It lives elsewhere, so
+        // `afterRef` and the cursor stay in our span, and we don't track it.
+        // #Note: deleting the current entry is safe during JS Map iteration.
+        nextInsertersMap.delete(nextInserter.stableFirstNode)
       }
-      index += 1
     }
 
     // Delete any leftover previous items

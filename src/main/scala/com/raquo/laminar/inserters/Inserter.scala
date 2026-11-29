@@ -60,13 +60,15 @@ trait DiffableInserter extends Inserter {
     * @param listSentinelNode the node whose lifecycle this item will follow – the list's sentinel.
     * @param afterRef         the raw DOM node under `parent` after which this inserter's nodes
     *                         should be inserted.
+    * @return Whether the item was placed. If not, the placement was refused (the DOM error is
+    *         reported, e.g. an element moved into its own descendant), and nothing changed.
     */
   private[laminar] def addToDynamicList(
     parent: ReactiveElement.Base,
     listSentinelNode: SentinelNode,
     afterRef: dom.Node,
     listSlotName: String | Unit
-  ): Unit
+  ): Boolean
 
   /** This is the inserter equivalent of calling `setParent(None)` for each of its nodes:
     * This inserter's nodes are removed from the parent, their subscriptions cleaned up,
@@ -251,6 +253,8 @@ class DynamicInserter private (
     * placement, or MOVING it seamlessly (no re-mounting) if this inserter already lives
     * somewhere – applied to an element, as a `children <--` list item, or in an
     * `onMountInsert` spot.
+    *
+    * @return Whether the group was placed – see [[DiffableInserter.addToDynamicList]].
     */
   private def createOrMoveGroup(
     parent: ReactiveElement.Base,
@@ -258,7 +262,7 @@ class DynamicInserter private (
     afterRefOpt: js.UndefOr[dom.Node],
     newSlotName: String | Unit,
     asListItem: Boolean
-  ): Unit = {
+  ): Boolean = {
     core.nestedGroupOpt.fold(
       ifEmpty = {
         createGroup(
@@ -280,23 +284,31 @@ class DynamicInserter private (
     }
   }
 
+  /** @return Whether the group was created – see [[DiffableInserter.addToDynamicList]]. */
   private def createGroup(
     parent: ReactiveElement.Base,
     owner: OwnerNode.Base,
     placement: NestedGroup.InitialPlacement,
     newSlotName: String | Unit,
     asListItem: Boolean
-  ): Unit = {
-    core.nestedGroupOpt = new NestedGroup(
-      sentinelNode = core.sentinelNode,
-      insertFn = core.insertFn
-    )(
-      initialParent = parent,
-      initialOwner = owner,
-      initialPlacement = placement,
-      initiallyRequiresTrailingSentinel = asListItem,
-      initialSlotName = newSlotName
-    )
+  ): Boolean = {
+    // The only DOM operation that could fail here is placing the leading sentinel,
+    // so we check its reference node before the group adopts any content.
+    if (placement.afterRef.forall(NestedGroup.canInsertAfterRef(parent, _))) {
+      core.nestedGroupOpt = new NestedGroup(
+        sentinelNode = core.sentinelNode,
+        insertFn = core.insertFn
+      )(
+        initialParent = parent,
+        initialOwner = owner,
+        initialPlacement = placement,
+        initiallyRequiresTrailingSentinel = asListItem,
+        initialSlotName = newSlotName
+      )
+      true
+    } else {
+      false
+    }
   }
 
   /** Forget our group, for another inserter's group to take it over in place –
@@ -338,7 +350,7 @@ class DynamicInserter private (
     listSentinelNode: SentinelNode,
     afterRef: dom.Node,
     listSlotName: String | Unit
-  ): Unit = {
+  ): Boolean = {
     // Own slot wins over the destination list's slot (innermost `Slot` wins).
     val newSlotName = slotName.orElse(listSlotName)
     // On first placement, or re-placement after our group was torn down (e.g. a list

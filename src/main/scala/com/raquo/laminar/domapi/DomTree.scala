@@ -195,14 +195,19 @@ trait DomTree {
     inserted
   }
 
-  /** Note: Does nothing if `oldChild` was not found in parent's children, or if `oldChild==newChild`
+  /** If the DOM would refuse the replacement (`oldChild` is not in `parent`, or `newChild`
+    * contains `parent`), reports the error and does nothing, so `oldChild` stays mounted.
+    *
+    * If `oldChild eq newChild` and it's in `parent`, does nothing, and returns true:
+    * the node stays as it is, with its current owner and slot.
     *
     * @param owner node that will own `newChild`'s subscriptions.
     *              - For static cases, `owner` is typically `parent`
     *              - For dynamic inserters, `owner` is typically the inserter's sentinel node.
-    *              - If `newChild eq oldChild`, nothing is done, and `owner` is ignored.
+    *              - #Note: If `newChild eq oldChild`, `owner` is ignored.
     *
-    * @return Whether child was replaced
+    * @return Whether `newChild` is now in `oldChild`'s place, including when they're the
+    *         same node.
     */
   def replaceChild(
     parent: ParentNode.Base,
@@ -211,29 +216,42 @@ trait DomTree {
     newChild: ChildNode.Base,
     slotName: String | Unit
   ): Boolean = {
-    var replaced = false
-    if (oldChild ne newChild) {
-      if (oldChild.maybeParent.contains(parent)) {
-        val newChildNextParentAndOwner = Some((parent, owner))
+    // Check what the DOM would refuse before the willSetParent-s: those unmount `oldChild`
+    // (and maybe `newChild`), which can't be undone if the DOM then refuses.
+    if (oldChild.ref.parentNode ne parent.ref) {
+      maybeReportDomError(s"NotFoundError: Can not replace `${DomApi.debugNodeDescription(oldChild.ref)}` with `${DomApi.debugNodeDescription(newChild.ref)}`: the old node is not a child of `${DomApi.debugNodeDescription(parent.ref)}`")
+      false
+    } else if (oldChild eq newChild) {
+      // Keep it as it is. Not reassigning `owner`: that could e.g. end the parking of
+      // `onMountInsert` content (see `InsertContext.isOwnContent`).
+      true
+    } else if (
+      (newChild.ref eq parent.ref) ||
+      raw.isDescendantOf(parent.ref, ancestor = newChild.ref)
+    ) {
+      maybeReportDomError(s"HierarchyRequestError: Can not replace `${DomApi.debugNodeDescription(oldChild.ref)}` with `${DomApi.debugNodeDescription(newChild.ref)}`: the new node is or contains the parent `${DomApi.debugNodeDescription(parent.ref)}`")
+      false
+    } else {
+      val newChildNextParentAndOwner = Some((parent, owner))
 
-        oldChild.willSetParent(maybeNextParentAndOwner = None)
-        newChild.willSetParent(newChildNextParentAndOwner)
-        newChild.applySlot(parent, slotName)
+      oldChild.willSetParent(maybeNextParentAndOwner = None)
+      newChild.willSetParent(newChildNextParentAndOwner)
+      newChild.applySlot(parent, slotName)
 
-        val maybeDomError = raw.replaceChild(
-          parent = parent.ref,
-          newChild = newChild.ref,
-          oldChild = oldChild.ref
-        )
-        maybeDomError.foreach(maybeReportDomError)
-        replaced = maybeDomError.isEmpty
+      // Can only fail if the will-steps' unmount callbacks moved these nodes.
+      val maybeDomError = raw.replaceChild(
+        parent = parent.ref,
+        newChild = newChild.ref,
+        oldChild = oldChild.ref
+      )
+      maybeDomError.foreach(maybeReportDomError)
+      val replaced = maybeDomError.isEmpty
 
-        if (replaced) {
-          oldChild.setParent(maybeNextParentAndOwner = None)
-          newChild.setParent(newChildNextParentAndOwner)
-        }
+      if (replaced) {
+        oldChild.setParent(maybeNextParentAndOwner = None)
+        newChild.setParent(newChildNextParentAndOwner)
       }
+      replaced
     }
-    replaced
   }
 }

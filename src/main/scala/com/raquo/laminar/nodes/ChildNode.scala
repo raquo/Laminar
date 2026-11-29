@@ -131,7 +131,7 @@ with DiffableInserter {
     listSentinelNode: SentinelNode,
     afterRef: dom.Node,
     listSlotName: String | Unit
-  ): Unit = {
+  ): Boolean = {
     DomApi.insertChildAfter(
       parent = parent,
       owner = listSentinelNode,
