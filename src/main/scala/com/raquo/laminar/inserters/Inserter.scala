@@ -195,7 +195,10 @@ class DynamicInserter private (
       //  - If we previously rendered another dynamic inserter in this spot, its group,
       //    with its content.
       //  - Otherwise, the spot's own content (static nodes, if any).
-      val newGroupPlacement = ctx.ownedContentMapItemForNode(spotSentinelRef.nextSibling) match {
+      val newGroupPlacement = ctx.contentMapItem(
+        node = spotSentinelRef.nextSibling,
+        checkOwnership = ctx.trailingSentinelNodeOpt.isEmpty
+      ) match {
         case prev: DynamicInserter => NestedGroup.TakeOverGroup(prev.releaseGroup()) // #Note: side effect
         case _ => NestedGroup.TakeOverContent(ctx)
       }

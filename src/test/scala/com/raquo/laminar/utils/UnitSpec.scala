@@ -3,6 +3,7 @@ package com.raquo.laminar.utils
 import com.raquo.airstream.core.AirstreamError
 import com.raquo.domtestutils.Utils
 import com.raquo.domtestutils.scalatest.{Matchers, MountSpec}
+import com.raquo.laminar.api.L.DomApi
 import com.raquo.laminar.nodes.{ChildNode, ReactiveElement}
 import org.scalajs.dom
 import org.scalatest.{BeforeAndAfterAll, Failed, Outcome}
@@ -29,28 +30,45 @@ with BeforeAndAfterAll {
 
   private val leakCollectorCallback: Throwable => Unit = leakedErrors += _
 
+  // Intruder reports are off by default in Laminar, but on in tests, like unhandled errors:
+  // a test that finds intruders it doesn't expect fails, unless it intercepts them with
+  // `withCollectedIntruders`.
+  private val leakedIntruders = mutable.Buffer[dom.Node]()
+
+  private val intruderLeakCollectorCallback: dom.Node => Unit = leakedIntruders += _
+
   override protected def beforeAll(): Unit = {
     AirstreamError.unregisterUnhandledErrorCallback(AirstreamError.consoleErrorCallback)
     AirstreamError.registerUnhandledErrorCallback(leakCollectorCallback)
+    DomApi.untrackedNodeAlerts.register(intruderLeakCollectorCallback)
   }
 
   override protected def afterAll(): Unit = {
     AirstreamError.registerUnhandledErrorCallback(AirstreamError.consoleErrorCallback)
     AirstreamError.unregisterUnhandledErrorCallback(leakCollectorCallback)
+    DomApi.untrackedNodeAlerts.unregister(intruderLeakCollectorCallback)
   }
 
-  /** Fail the test that leaked unhandled Airstream errors, rather than letting them corrupt
-    * shared state and surface as failures in unrelated later tests.
+  /** Fail the test that leaked unhandled Airstream errors or intruder reports, rather than
+    * letting them corrupt shared state and surface as failures in unrelated later tests.
     */
   override def withFixture(test: NoArgTest): Outcome = {
     leakedErrors.clear()
+    leakedIntruders.clear()
     val outcome = super.withFixture(test)
     val leaked = leakedErrors.toList
+    val leakedIntruderNodes = leakedIntruders.toList
     leakedErrors.clear()
+    leakedIntruders.clear()
     if (outcome.isSucceeded && leaked.nonEmpty) {
       Failed(new Exception(
         s"Test leaked ${leaked.size} unhandled Airstream error(s) not intercepted by " +
           s"`withCollectedAirstreamErrors`: ${leaked.map(AirstreamError.getFullMessage).mkString("; ")}"
+      ))
+    } else if (outcome.isSucceeded && leakedIntruderNodes.nonEmpty) {
+      Failed(new Exception(
+        s"Test leaked ${leakedIntruderNodes.size} intruder report(s) not intercepted by " +
+          s"`withCollectedIntruders`: ${leakedIntruderNodes.map(DomApi.debugNodeDescription).mkString("; ")}"
       ))
     } else {
       outcome
@@ -85,6 +103,40 @@ with BeforeAndAfterAll {
     } finally {
       AirstreamError.unregisterUnhandledErrorCallback(collectingCallback)
       AirstreamError.registerUnhandledErrorCallback(leakCollectorCallback)
+    }
+  }
+
+  /** Run `body` with intruder reports (see `DomApi.untrackedNodeAlerts`) collected into the
+    * provided buffer instead of counting as leaks, restoring the suite's default leak collector
+    * afterwards even if `body` throws.
+    *
+    * {{{
+    *   withCollectedIntruders { intruders =>
+    *     bus.emit(List(a))
+    *     assert(intruders.toList == List(foreignNode))
+    *   }
+    * }}}
+    */
+  def withCollectedIntruders(body: mutable.Buffer[dom.Node] => Unit): Unit = {
+    val intruders = mutable.Buffer[dom.Node]()
+    val collectingCallback: dom.Node => Unit = intruders += _
+    try {
+      DomApi.untrackedNodeAlerts.unregister(intruderLeakCollectorCallback)
+      DomApi.untrackedNodeAlerts.register(collectingCallback)
+      body(intruders)
+    } finally {
+      DomApi.untrackedNodeAlerts.unregister(collectingCallback)
+      DomApi.untrackedNodeAlerts.register(intruderLeakCollectorCallback)
+    }
+  }
+
+  /** Run `body` with no intruder callbacks registered at all, as in Laminar's default setup. */
+  def withoutIntruderCallbacks(body: => Unit): Unit = {
+    try {
+      DomApi.untrackedNodeAlerts.unregister(intruderLeakCollectorCallback)
+      body
+    } finally {
+      DomApi.untrackedNodeAlerts.register(intruderLeakCollectorCallback)
     }
   }
 

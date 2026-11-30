@@ -137,19 +137,18 @@ final class InsertContext(
 
   /** Our contentMap item whose span starts at `node`, if any.
     *
-    * Without a trailing sentinel, nothing in the DOM marks where our span ends, so the DOM
-    * can't tell our content from an item placed again where it already was – e.g. our
-    * content `e`, after `parent.amend(e)` when our span ends the parent. That `e` item still
-    * has an entry in [[contentMap]], but it follows its new owner now, so it's not ours.
+    * An item keeps its [[contentMap]] entry after someone else takes it, and the DOM can't
+    * always tell: e.g. our content `e`, after `parent.amend(e)` when our span ends the
+    * parent, stays right where it was, but it follows its new owner now, so it's not ours.
     *
-    * With a trailing sentinel, placing an item anywhere outside our span moves it past our
-    * sentinels, so the DOM alone tells us what's ours. That relies on the trailing sentinel
-    * having been placed right after our own content, which is why [[lastNodeInDom]] checks
-    * ownership too.
+    * @param checkOwnership If true, we return the item only if we still own it.
     */
-  private[laminar] def ownedContentMapItemForNode(node: dom.Node): js.UndefOr[DiffableInserter] = {
+  private[laminar] def contentMapItem(
+    node: dom.Node,
+    checkOwnership: Boolean
+  ): js.UndefOr[DiffableInserter] = {
     val maybeItem = contentMap.get(node)
-    if (_trailingSentinelNodeOpt.nonEmpty || maybeItem.exists(isOwnContent)) {
+    if (!checkOwnership || maybeItem.exists(isOwnContent)) {
       maybeItem
     } else {
       js.undefined
@@ -211,7 +210,7 @@ final class InsertContext(
     * and singleContentMapItem.lastNode + sentinelNode cover all other possibilities.
     *
     * In case of `singleContentMapItem`, we only use that node if it's actually found in the DOM
-    * after the leading sentinel where it belongs, AND is still ours (see [[ownedContentMapItemForNode]]).
+    * after the leading sentinel where it belongs, AND is still ours (see [[contentMapItem]]).
     * Otherwise, it's been stolen, so we report the leading sentinel as the de-facto last node
     * instead.
     */
@@ -307,20 +306,22 @@ final class InsertContext(
     * ([[contentMap]]) item from the DOM except those matching `keepItem`.
     *
     * The walk only touches tracked nodes that are still ours: a node that has been moved
-    * elsewhere belongs to its new host, and we ignore it. Where the walk stops, and how it
-    * knows what's ours, depends on whether we have a [[_trailingSentinelNodeOpt]]:
+    * elsewhere belongs to its new host, and we ignore it, even if its new host placed it again
+    * right where it was (see [[contentMapItem]]). Where the walk stops depends on
+    * whether we have a [[_trailingSentinelNodeOpt]]:
     *  - A trailing sentinel (in `children <--` / `children.command <--`) marks the
     *    definite end of our content, so:
     *    - We walk right up to it. A node moved elsewhere is outside our span, so we never
     *      reach it.
-    *    - We REPORT any node in between the leading and trailing sentinels that we don't
-    *      recognize – we allow external removals from our span, but not external additions.
+    *    - We REPORT and REMOVE any node in between the leading and trailing sentinels that we
+    *      don't recognize (an intruder), unless `keepItem` matches it – see notes/intruders.md.
+    *    - If the trailing sentinel turns out to be misplaced, we leave untracked nodes
+    *      alone, and keep removing the tracked items that we still own, up to the
+    *      trailing sentinel or the end of the parent – see
+    *      [[InsertContext.checkTrailingSentinelIsAfter]].
     *  - Without a trailing sentinel (in `child <--` / `text <--`), our span has no end marker, so:
     *    - We stop quietly at the first node that's not ours: it's simply the next sibling
     *      after our content (we can't tell an intruder from a legitimate following sibling).
-    *    - A tracked node is "ours" only while we still own it (see [[ownedContentMapItemForNode]]):
-    *      its new host may have placed it again right where it was, which leaves the DOM unchanged
-    *      (e.g. using `.amend(el)`)
     *    - We stop even at a kept item: e.g. the item replacing our content may already sit
     *      right after our sentinel, and we must not walk into its span, even if it contains
     *      nodes that we still track, but that it has taken from us.
@@ -344,26 +345,33 @@ final class InsertContext(
     *                         #Warning: The caller must promptly place every kept item into the
     *                          DOM where it belongs, and track it there. A kept item is left where
     *                          it was, untracked by this context – and if it came from inside a
-    *                          removed nested group, it's untracked by anyone.
+    *                          removed nested group, it's untracked by anyone. Until it's placed,
+    *                          any walk over its span would see it as an intruder and remove it
+    *                          without unmounting it – see notes/kept-items.md.
     */
   def removeContentMapNodesFromDom(
     keepItem: dom.Node => Boolean,
     newKeptItemOwner: OwnerNode.Base
   ): Unit = {
-    val hasTrailingSentinel = _trailingSentinelNodeOpt.nonEmpty
     var maybeRef = sentinelNode.ref.nextSibling
+    // Set at the first untracked node that the trailing sentinel isn't after.
+    var isSentinelMisplaced = false
     var continue = true
     while (continue && maybeRef != null) {
       val childRef = maybeRef
+      val maybeItem = contentMapItem(
+        childRef,
+        checkOwnership = _trailingSentinelNodeOpt.isEmpty || isSentinelMisplaced
+      )
       if (_trailingSentinelNodeOpt.exists(_.ref == childRef)) {
         // Reached the end of our span. Stop.
         continue = false
       } else if (keepItem(childRef)) {
         // An item we're keeping. Leave it in place.
-        ownedContentMapItemForNode(childRef)
+        maybeItem
           .fold {
             // The childRef we found in the DOM is an untracked node...
-            if (hasTrailingSentinel) {
+            if (_trailingSentinelNodeOpt.nonEmpty) {
               // with trailing sentinel, we can just step over it (no need to report it,
               // since we were asked to keep it)
               maybeRef = childRef.nextSibling
@@ -381,20 +389,35 @@ final class InsertContext(
             maybeRef = inserter.lastNode.nextSibling
           }
       } else {
-        ownedContentMapItemForNode(childRef).fold {
-          if (hasTrailingSentinel) {
-            // Our content definitively extends to the trailing sentinel, so this untracked
-            // node sitting before it is an unauthorized addition. Report it and step over it
-            // (we leave it in place – it isn't ours to remove).
-            DomApi.maybeReportDomError(
-              DomError.UntrackedNode,
-              s"Found unexpected node not tracked by Laminar in an inserter in ${DomApi.quoteNode(currentParentNode.ref)}: ${DomApi.quoteNode(childRef)}"
-            )
+        maybeItem.fold {
+          if (_trailingSentinelNodeOpt.isEmpty) {
+            // No trailing sentinel: the first untracked node is
+            // the next sibling after our span. Stop.
+            continue = false
+          } else if (isSentinelMisplaced || !checkTrailingSentinelIsAfter(childRef)) {
+            // We can't tell where our span ends, so we leave this node alone,
+            // and keep looking for our own items.
+            isSentinelMisplaced = true
             maybeRef = childRef.nextSibling
           } else {
-            // No trailing sentinel: the first untracked node is the next sibling after our
-            // span, which is expected. Stop.
-            continue = false
+            // Our content definitively extends to the trailing sentinel, so this
+            // untracked node sitting before it is an intruder. We remove it along with
+            // our content, like removing an element removes its foreign children –
+            // see notes/intruders.md.
+            val parentRef = childRef.parentNode
+            // Step over the intruder before the callback, which may remove it.
+            maybeRef = childRef.nextSibling
+            DomApi.untrackedNodeAlerts.send(childRef)
+            if (childRef.parentNode eq parentRef) {
+              // The callback didn't remove the intruder, so we remove it.
+              // @Note: DOM update
+              DomApi.raw.removeChild(
+                parent = parentRef,
+                child = childRef
+              ).foreach { err =>
+                DomApi.maybeReportDomError(err, s"Can not remove ${DomApi.quoteNode(childRef)} from ${DomApi.quoteNode(parentRef)}")
+              }
+            }
           }
         } { inserter =>
           // Capture the continuation BEFORE removal mutates the DOM, and jump by `lastNode`
@@ -415,32 +438,65 @@ final class InsertContext(
     * changes). It exists because [[contentMap]] is only a lookup index: its iteration order is
     * NOT kept in sync with the DOM (e.g. `children.command <--` Prepend / Insert build the DOM
     * out of insertion order), and it retains entries for nodes that have since left our span
-    * (stolen by another host). Anything that must relocate our CURRENT content – notably
-    * [[NestedGroup.moveToParent]] – must therefore read the DOM, not the map: exactly the nodes
-    * still between our sentinels, in the order they sit there.
+    * (stolen by another host). Anything that must act on our CURRENT content must therefore
+    * read the DOM, not the map: exactly the nodes still between our sentinels, in the order
+    * they sit there.
     *
     * Departed nodes are absent from the span, so they are skipped – they belong to their new host
-    * now. Untracked nodes (external insertions) have no inserter to manage them, so they are
-    * stepped over and left in place.
+    * now. Intruders (untracked nodes in our span, see notes/intruders.md) have no inserter to
+    * manage them, so they are skipped too. See [[currentContentFromDom]] to include them.
     */
   def currentContentInsertersFromDom: JsArray[DiffableInserter] = {
     val result = JsArray[DiffableInserter]()
-    val hasTrailingSentinel = _trailingSentinelNodeOpt.nonEmpty
+    forEachContentInDom(onItem = result.push(_), onIntruder = _ => ())
+    result
+  }
+
+  /** Like [[currentContentInsertersFromDom]], but also includes intruders, in their DOM
+    * positions. Used to move our whole span, intruders included – see [[NestedGroup.moveToParent]].
+    *
+    * Intruders can only be detected with a trailing sentinel.
+    * Without it, our span ends at the first node that's not ours.
+    */
+  def currentContentFromDom: JsArray[DiffableInserter | dom.Node] = {
+    val result = JsArray[DiffableInserter | dom.Node]()
+    forEachContentInDom(onItem = result.push(_), onIntruder = result.push(_))
+    result
+  }
+
+  /** Calls `onItem` for each tracked item, and `onIntruder` for each intruder in our span,
+    * in DOM order. The callbacks must not change the DOM structure.
+    */
+  private[inserters] def forEachContentInDom(
+    onItem: DiffableInserter => Unit,
+    onIntruder: dom.Node => Unit
+  ): Unit = {
     var nextNode = sentinelNode.ref.nextSibling
+    // Set at the first untracked node that the trailing sentinel isn't after.
+    var isSentinelMisplaced = false
     while (nextNode != null) {
       val node = nextNode
       if (_trailingSentinelNodeOpt.exists(_.ref == node)) {
         // Found trailing sentinel – reached the end of our span. Stop.
         nextNode = null
       } else {
-        ownedContentMapItemForNode(node).fold {
+        contentMapItem(
+          node,
+          checkOwnership = _trailingSentinelNodeOpt.isEmpty || isSentinelMisplaced
+        ).fold {
           // Found untracked node...
-          if (hasTrailingSentinel) {
-            // ... before the trailing sentinel: not ours to manage – step over it.
-            nextNode = node.nextSibling
-          } else {
+          if (_trailingSentinelNodeOpt.isEmpty) {
             // ... Without trailing sentinel, this means we're outside of our span. Stop.
             nextNode = null
+          } else if (isSentinelMisplaced || !checkTrailingSentinelIsAfter(node)) {
+            // ... and we can't tell where our span ends.
+            // Skip it, and keep looking for our items.
+            isSentinelMisplaced = true
+            nextNode = node.nextSibling
+          } else {
+            // ... before the trailing sentinel: an intruder.
+            onIntruder(node)
+            nextNode = node.nextSibling
           }
         } { inserter =>
           // Step over this inserter's whole span at once (a nested group spans many nodes).
@@ -449,12 +505,20 @@ final class InsertContext(
           //       always carries a sticky trailing sentinel as a `children <--` list item,
           //       so it never falls back to a (possibly stolen) tracked node that's in
           //       contentMap but not in the DOM.
-          result.push(inserter)
+          onItem(inserter)
           nextNode = inserter.lastNode.nextSibling
         }
       }
     }
-    result
+  }
+
+  /** Whether we have a trailing sentinel, and it's after `node`, so `node` is in our span.
+    * Reports a misplaced sentinel – see [[InsertContext.checkTrailingSentinelIsAfter]].
+    */
+  private def checkTrailingSentinelIsAfter(node: dom.Node): Boolean = {
+    _trailingSentinelNodeOpt.exists { trailingSentinel =>
+      InsertContext.checkTrailingSentinelIsAfter(trailingSentinel.ref, node = node)
+    }
   }
 }
 
@@ -489,4 +553,34 @@ object InsertContext {
     )
   }
 
+  /** Whether `trailingSentinelRef` is after `node`, in the same parent, i.e. whether it
+    * still marks the end of the span that `node` is in. If not, reports it as a
+    * [[DomError.MisplacedSentinel]].
+    *
+    * This only checks that the trailing sentinel seems to be in place: one that was moved
+    * further down the same parent passes it – see notes/intruders.md.
+    *
+    * Walks over a span check this at each untracked node they meet, so spans without
+    * intruders don't pay for it. If the check fails (e.g. external code moved or removed
+    * the trailing sentinel), the walk stops treating untracked nodes as intruders:
+    * it leaves them alone, and doesn't report them. It still handles the tracked items
+    * that we own, wherever they are in the parent.
+    *
+    * `node` must be a child of the span's parent.
+    */
+  private[inserters] def checkTrailingSentinelIsAfter(
+    trailingSentinelRef: dom.Node,
+    node: dom.Node
+  ): Boolean = {
+    val parentRef = node.parentNode
+    val isAfter = (trailingSentinelRef.parentNode eq parentRef) &&
+      (node.compareDocumentPosition(trailingSentinelRef) & dom.Node.DOCUMENT_POSITION_FOLLOWING) != 0
+    if (!isAfter) {
+      DomApi.maybeReportDomError(
+        DomError.MisplacedSentinel,
+        s"The trailing sentinel of an inserter in ${DomApi.quoteNode(parentRef)} is not after ${DomApi.quoteNode(node)} anymore (did something outside of Laminar move or remove it?), so Laminar can't tell where the inserter's content ends. Leaving the untracked nodes from ${DomApi.quoteNode(node)} on alone."
+      )
+    }
+    isAfter
+  }
 }

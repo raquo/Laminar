@@ -19,7 +19,7 @@ trait GlobalAttrs {
     *
     * @tparam V    - value type for this attr in Scala
     */
-  def globalAttr[V](name: String, codec: Codec[V, String]): GlobalAttr[V] = new GlobalAttr(name, codec)
+  def globalAttr[V](name: String, codec: Codec[V, String]): GlobalAttr[V] = GlobalAttr(name, codec)
 
 
   @inline protected def intGlobalAttr(name: String): GlobalAttr[Int] = globalAttr(name, Codec.intAsString)
@@ -59,6 +59,16 @@ trait GlobalAttrs {
     * [[https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/tabindex tabindex @ MDN]]
     */
   lazy val tabIndex: GlobalAttr[Int] = intGlobalAttr("tabindex")
+
+
+  /**
+    * The slot global attribute assigns a slot in a shadow DOM shadow tree to an element.
+    *
+    * MDN – https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/slot
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/slot slot @ MDN]]
+    */
+  lazy val slot: GlobalAttr[String] = stringGlobalAttr("slot")
 
 
 }

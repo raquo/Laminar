@@ -4,6 +4,8 @@ import com.raquo.airstream.core._
 import com.raquo.airstream.eventbus.{EventBus, WriteBus}
 import com.raquo.airstream.ownership.{DynamicSubscription, Subscription}
 import com.raquo.ew.JsArray
+import com.raquo.laminar.api.L
+import com.raquo.laminar.domapi.DomApi
 import com.raquo.laminar.keys.{CompositeKey, EventProcessor, SimpleKey}
 import com.raquo.laminar.lifecycle.MountContext
 import com.raquo.laminar.modifiers.{EventListener, Modifier}
@@ -242,12 +244,12 @@ with ParentNode[Ref] {
       if (_appliedSlotName.isDefined) {
         // Technically this CAN also clear the `slot` attribute set by the user manually,
         // but only if the user provided conflicting `slot :=` and `Slot()` instructions.
-        ref.removeAttribute("slot")
+        DomApi.setAttribute(this, L.slot, value = null)
         _appliedSlotName = ()
       }
     } { newSlotName =>
       if (!_appliedSlotName.contains(newSlotName)) {
-        ref.setAttribute("slot", newSlotName)
+        DomApi.setAttribute(this, L.slot, newSlotName)
         _appliedSlotName = newSlotName
       }
     }

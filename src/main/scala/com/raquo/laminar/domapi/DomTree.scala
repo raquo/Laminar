@@ -1,6 +1,7 @@
 package com.raquo.laminar.domapi
 
 import com.raquo.airstream.core.AirstreamError
+import com.raquo.airstream.util.CallbackRegistry
 import com.raquo.laminar.nodes.{ChildNode, OwnerNode, ParentNode}
 import org.scalajs.dom
 
@@ -47,9 +48,39 @@ trait DomTree {
     }
   }
 
+  /** Callbacks that Laminar calls with every intruder it finds: a node that something outside
+    * of Laminar (e.g. a browser extension, or a page translator) put inside an inserter's span.
+    * See notes/intruders.md for when Laminar finds intruders, and what it does with them.
+    *
+    * There are no callbacks by default, so intruders aren't reported. A callback is called
+    * while the intruder is still in its place, before Laminar removes it (if it does).
+    * A callback may remove the intruder itself, but must not otherwise change the DOM.
+    *
+    * Use `register` and `unregister` to add and remove callbacks. `send` is for Laminar.
+    */
+  val untrackedNodeAlerts: CallbackRegistry[dom.Node] = new CallbackRegistry[dom.Node](name = "untracked node")
+
+  /** Reports the intruder as a [[DomError]] of kind [[DomError.UntrackedNode]],
+    * if [[shouldReportDomErrors]]. Register it with `untrackedNodeAlerts.register`.
+    */
+  val untrackedNodeDomErrorCallback: dom.Node => Unit = { node =>
+    maybeReportDomError(
+      DomError.UntrackedNode,
+      s"Found unexpected node not tracked by Laminar in an inserter in ${quoteParent(node)}: ${quoteNode(node)}"
+    )
+  }
+
   /** e.g. "`div#main`", for error descriptions. */
   private[laminar] def quoteNode(node: dom.Node): String = {
     s"`${DomApi.debugNodeDescription(node)}`"
+  }
+
+  private[laminar] def quoteParent(node: dom.Node): String = {
+    if (node.parentNode == null) {
+      "(detached)"
+    } else {
+      quoteNode(node.parentNode)
+    }
   }
 
   // @Note End users, you should achieve your DOM manipulation goals using the many <-- and --> methods that Laminar offers.
@@ -82,8 +113,8 @@ trait DomTree {
     // 1. Update DOM
     child.applySlot(parent, slotName)
     val maybeDomError = raw.appendChild(parent = parent.ref, child = child.ref)
-    maybeDomError.foreach { e =>
-      maybeReportDomError(e, s"Can not append ${quoteNode(child.ref)} to ${quoteNode(parent.ref)}")
+    maybeDomError.foreach { err =>
+      maybeReportDomError(err, s"Can not append ${quoteNode(child.ref)} to ${quoteNode(parent.ref)}")
     }
     val appended = maybeDomError.isEmpty
     if (appended) {
@@ -104,8 +135,8 @@ trait DomTree {
     if (child.ref.parentNode == parent.ref) {
       child.willSetParent(maybeNextParentAndOwner = None)
       val maybeDomError = raw.removeChild(parent = parent.ref, child = child.ref)
-      maybeDomError.foreach { e =>
-        maybeReportDomError(e, s"Can not remove ${quoteNode(child.ref)} from ${quoteNode(parent.ref)}")
+      maybeDomError.foreach { err =>
+        maybeReportDomError(err, s"Can not remove ${quoteNode(child.ref)} from ${quoteNode(parent.ref)}")
       }
       removed = maybeDomError.isEmpty
       if (removed) {
@@ -135,8 +166,8 @@ trait DomTree {
       newChild = newChild.ref,
       referenceChild = referenceChildRef
     )
-    maybeDomError.foreach { e =>
-      maybeReportDomError(e, s"Can not insert ${quoteNode(newChild.ref)} into ${quoteNode(parent.ref)} before ${quoteNode(referenceChildRef)}")
+    maybeDomError.foreach { err =>
+      maybeReportDomError(err, s"Can not insert ${quoteNode(newChild.ref)} into ${quoteNode(parent.ref)} before ${quoteNode(referenceChildRef)}")
     }
     val inserted = maybeDomError.isEmpty
     if (inserted) {
@@ -165,8 +196,8 @@ trait DomTree {
       newChild = newChild.ref,
       referenceChild = referenceChildRef
     )
-    maybeDomError.foreach { e =>
-      maybeReportDomError(e, s"Can not insert ${quoteNode(newChild.ref)} into ${quoteNode(parent.ref)} after ${quoteNode(referenceChildRef)}")
+    maybeDomError.foreach { err =>
+      maybeReportDomError(err, s"Can not insert ${quoteNode(newChild.ref)} into ${quoteNode(parent.ref)} after ${quoteNode(referenceChildRef)}")
     }
     val inserted = maybeDomError.isEmpty
     if (inserted) {
@@ -208,8 +239,8 @@ trait DomTree {
     } else {
       raw.appendChild(parent = parent.ref, child = child.ref)
     }
-    maybeDomError.foreach { e =>
-      maybeReportDomError(e, s"Can not insert ${quoteNode(child.ref)} into ${quoteNode(parent.ref)} at index $index")
+    maybeDomError.foreach { err =>
+      maybeReportDomError(err, s"Can not insert ${quoteNode(child.ref)} into ${quoteNode(parent.ref)} at index $index")
     }
     inserted = maybeDomError.isEmpty
 
@@ -275,8 +306,8 @@ trait DomTree {
         newChild = newChild.ref,
         oldChild = oldChild.ref
       )
-      maybeDomError.foreach { e =>
-        maybeReportDomError(e, s"Can not replace ${quoteNode(oldChild.ref)} with ${quoteNode(newChild.ref)} in ${quoteNode(parent.ref)}")
+      maybeDomError.foreach { err =>
+        maybeReportDomError(err, s"Can not replace ${quoteNode(oldChild.ref)} with ${quoteNode(newChild.ref)} in ${quoteNode(parent.ref)}")
       }
       val replaced = maybeDomError.isEmpty
 

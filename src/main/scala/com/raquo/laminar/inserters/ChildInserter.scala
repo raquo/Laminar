@@ -86,17 +86,13 @@ object ChildInserter {
             newChild = newChildNode,
             slotName = slotName
           )
-          // Remove any other stale tracked nodes, keeping the new child, unless the DOM refused it,
-          // in which case we keep our current content as it is. In practice there are none: we only
-          // get here after this subscription's own previous emission, which left one tracked node,
-          // the one just replaced. Content of other inserter types is cleared in the branch above.
-          // So this call only updates `contentMap` to track the new child instead of the old one.
-          // We're being overly defensive here.
+          // Track the new child instead of the old one. We had no other content to
+          // clear: `maybeLastSeenChild` is reset on every mount, so other inserters'
+          // content is cleared in the branch above. Like a plain element replacing its
+          // child, we leave any intruders in our span alone – see notes/intruders.md.
           if (hasSwitched) {
-            ctx.removeAllContent(
-              keepItem = newChildNode,
-              nextInserterType = InserterType.SimpleType
-            )
+            ctx.contentMap.clear()
+            newChildNode.addToInsertersMap(ctx.contentMap)
           }
           hasSwitched
         }

@@ -3,7 +3,7 @@ package com.raquo.laminar.tests
 import com.raquo.laminar.api.L._
 import com.raquo.laminar.inserters.{CollectionCommand, Inserter}
 import com.raquo.laminar.inserters.CollectionCommand.{Append, ReplaceAll}
-import com.raquo.laminar.nodes.Slot
+import com.raquo.laminar.nodes.{ReactiveSvgElement, Slot}
 import com.raquo.laminar.utils.UnitSpec
 
 /** The `slot` attribute of an element can be written by two parties: a `Slot(name)` wrapper
@@ -60,6 +60,39 @@ class SlotAttributeStealingSpec extends UnitSpec {
       targetItems.set(Nil)
       tracker.assertNoEvents.clear()
       e.ref.parentNode shouldBe sourceHost.ref
+      e.ref.getAttribute("slot") shouldBe "prefix"
+    }
+  }
+
+  it("slot.maybe(None) removes a Slot-applied slot, and a destination Slot of the same name re-applies it") {
+    // Removing the slot manually is a write too: the destination Slot must not assume that
+    // the slot it would apply is still there, just because it has the same name.
+    val tracker = createEventTracker()
+    val e = tracker.createSpan("E")
+    tracker.clear()
+    val sourceItems = Var(List(e))
+    val targetItems = Var(List.empty[HtmlElement])
+    val sourceHost = div(new Slot("prefix")(children <-- sourceItems.signal))
+    val targetHost = div(new Slot("prefix")(children <-- targetItems.signal))
+
+    mount(div(sourceHost, targetHost))
+
+    withClue("the source Slot applies its slot on mount:") {
+      tracker.assertEvents(_.mounted("E")).clear()
+      e.ref.getAttribute("slot") shouldBe "prefix"
+    }
+
+    withClue("a manual slot.maybe(None) removes the Slot-applied slot:") {
+      e.amend(slot.maybe(None))
+      tracker.assertNoEvents.clear()
+      e.ref.hasAttribute("slot") shouldBe false
+    }
+
+    withClue("moving into another Slot with the same name re-applies its slot (no re-mount):") {
+      targetItems.set(List(e))
+      sourceItems.set(Nil)
+      tracker.assertNoEvents.clear()
+      e.ref.parentNode shouldBe targetHost.ref
       e.ref.getAttribute("slot") shouldBe "prefix"
     }
   }
@@ -316,6 +349,36 @@ class SlotAttributeStealingSpec extends UnitSpec {
       slotVar.set("bound3")
       tracker.assertNoEvents.clear()
       e.ref.getAttribute("slot") shouldBe "bound3"
+    }
+  }
+
+  // -- `slot` is a global attr, so it works on SVG elements too --
+
+  it("svg.slot := on an SVG element overrides a Slot, and a later Slot re-applies its slot") {
+    // The destination Slot's name coincides with the slot name that Laminar previously applied,
+    // so it only re-applies if the manual `svg.slot :=` made the element forget that name.
+    val e = svg.svg()
+    val sourceItems = Var(List(e))
+    val targetItems = Var(List.empty[ReactiveSvgElement.Base])
+    val sourceHost = div(new Slot("prefix")(children <-- sourceItems.signal))
+    val targetHost = div(new Slot("prefix")(children <-- targetItems.signal))
+
+    mount(div(sourceHost, targetHost))
+
+    withClue("the source Slot applies its slot on mount:") {
+      e.ref.getAttribute("slot") shouldBe "prefix"
+    }
+
+    withClue("a manual svg.slot := sets the slot attribute on the SVG element:") {
+      e.amend(svg.slot := "manual")
+      e.ref.getAttribute("slot") shouldBe "manual"
+    }
+
+    withClue("moving into another Slot with the same name re-applies its slot:") {
+      targetItems.set(List(e))
+      sourceItems.set(Nil)
+      e.ref.parentNode shouldBe targetHost.ref
+      e.ref.getAttribute("slot") shouldBe "prefix"
     }
   }
 }

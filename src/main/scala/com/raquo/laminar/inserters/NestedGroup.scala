@@ -1,6 +1,7 @@
 package com.raquo.laminar.inserters
 
 import com.raquo.airstream.ownership._
+import com.raquo.laminar.api.L
 import com.raquo.laminar.domapi.{DomApi, DomError}
 import com.raquo.laminar.nodes.{OwnerNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
@@ -198,8 +199,8 @@ final class NestedGroup(
           parent = parentRef,
           newChild = node,
           referenceChild = reference
-        ).foreach { e =>
-          DomApi.maybeReportDomError(e, s"Can not move inserter's node ${DomApi.quoteNode(node)} after ${DomApi.quoteNode(reference)} in ${DomApi.quoteNode(parentRef)}")
+        ).foreach { err =>
+          DomApi.maybeReportDomError(err, s"Can not move inserter's node ${DomApi.quoteNode(node)} after ${DomApi.quoteNode(reference)} in ${DomApi.quoteNode(parentRef)}")
         }
         reference = node
         node = nextNode
@@ -219,9 +220,11 @@ final class NestedGroup(
     newSlotName: String | Unit
   ): Unit = {
 
-    // Compile a list of inserters matching the actual nodes in the DOM.
+    // Compile a list of the actual nodes in our span, before we start moving them.
     // We want to move actual de-facto DOM content, without re-stealing anything.
-    val contentInserters = nestedInsertContext.currentContentInsertersFromDom
+    // Intruders move along with our content, just like an element's foreign children
+    // move with the element – see notes/intruders.md.
+    val content = nestedInsertContext.currentContentFromDom
 
     // Move the leading sentinel raw: its parent and owner are set by `moveTo`.
     val maybeDomError = afterRefOpt.fold(
@@ -238,9 +241,9 @@ final class NestedGroup(
         referenceChild = afterRef
       )
     }
-    maybeDomError.foreach { e =>
+    maybeDomError.foreach { err =>
       val where = afterRefOpt.fold(ifEmpty = "at the end")(afterRef => s"after ${DomApi.quoteNode(afterRef)}")
-      DomApi.maybeReportDomError(e, s"Can not move inserter into ${DomApi.quoteNode(newParent.ref)} $where")
+      DomApi.maybeReportDomError(err, s"Can not move inserter into ${DomApi.quoteNode(newParent.ref)} $where")
     }
 
     nestedInsertContext.trailingSentinelNodeOpt.foreach { trailingSentinel =>
@@ -255,18 +258,36 @@ final class NestedGroup(
 
     // Move content nodes (without unnecessary re-mounting)
     var lastRef: dom.Node = leadingSentinel.ref
-    contentInserters.forEach { inserter =>
-      // - This calls `moveTo` internally if this nested inserter is dynamic.
-      // - This can't fail after `moveTo`'s checks, but if it does (the error is reported),
-      //   we keep placing the rest after the last item we placed.
-      val isPlaced = inserter.addToDynamicList(
-        parent = newParent,
-        listSentinelNode = leadingSentinel,
-        afterRef = lastRef,
-        listSlotName = newSlotName
-      )
-      if (isPlaced) {
-        lastRef = inserter.lastNode
+    content.forEach { item => // DiffableInserter | dom.Node
+      // #TODO[Scala2] `: Any` because in Scala 2, `|` is `js.|`, which isn't a real union type.
+      (item: Any) match {
+        case inserter: DiffableInserter =>
+          // - This calls `moveTo` internally if this nested inserter is dynamic.
+          // - This can't fail after `moveTo`'s checks, but if it does (the error is reported),
+          //   we keep placing the rest after the last item we placed.
+          val isPlaced = inserter.addToDynamicList(
+            parent = newParent,
+            listSentinelNode = leadingSentinel,
+            afterRef = lastRef,
+            listSlotName = newSlotName
+          )
+          if (isPlaced) {
+            lastRef = inserter.lastNode
+          }
+        case intruderRef: dom.Node =>
+          // Foreign node, so we can't call Laminar methods like willSetParent on it.
+          applySlotToIntruder(intruderRef, newSlotName)
+          DomApi.raw.insertAfter(
+            parent = newParent.ref,
+            newChild = intruderRef,
+            referenceChild = lastRef
+          ).fold {
+            lastRef = intruderRef
+          } { err =>
+            DomApi.maybeReportDomError(err, s"Can not move intruder ${DomApi.quoteNode(intruderRef)} after ${DomApi.quoteNode(lastRef)} in ${DomApi.quoteNode(newParent.ref)}")
+          }
+        case other =>
+          throw new Exception(s"moveToParent: unexpected content item: $other. This is a bug in Laminar.")
       }
     }
 
@@ -280,10 +301,49 @@ final class NestedGroup(
   private[laminar] def applySlot(newSlotName: String | Unit): Unit = {
     val parent = nestedInsertContext.currentParentNode
     // Only the actual de-facto DOM content: nodes stolen out of our span are not ours to slot.
-    nestedInsertContext.currentContentInsertersFromDom.forEach { inserter =>
-      inserter.applySlot(parent, newSlotName)
-    }
+    nestedInsertContext.forEachContentInDom(
+      onItem = _.applySlot(parent, newSlotName),
+      onIntruder = applySlotToIntruder(_, newSlotName)
+    )
     nestedInsertContext.setCurrentSlotName(newSlotName)
+  }
+
+  /** Move an intruder from our current slot to `newSlotName`. Intruders move along with
+    * our content when it's moved, like foreign children of an element, so they follow our
+    * slot too. See notes/intruders.md.
+    *
+    *  - Only if our slot actually changes. Unlike our own content, we don't re-apply an
+    *    unchanged slot, since that would fight whoever inserted the intruder.
+    *  - Only if the intruder is in our current slot. If something gave it a different slot,
+    *    we leave it there, it takes priority.
+    *  - non-Element nodes can't be slotted, so we leave them alone.
+    *
+    * Call this before updating `nestedInsertContext.currentSlotName`, which is our current slot.
+    */
+  private def applySlotToIntruder(intruder: dom.Node, newSlotName: String | Unit): Unit = {
+    val prevSlotName = nestedInsertContext.currentSlotName
+    if (prevSlotName != newSlotName) {
+      intruder match {
+        case el: dom.Element =>
+          // #TODO[Org] Intruders aren't Laminar elements, so we have to use the raw DOM API.
+          val intruderSlotName = DomApi.raw.getAttribute(
+            el,
+            localName = L.slot.localName,
+            namespaceUri = null
+          )
+          if (intruderSlotName == prevSlotName) {
+            DomApi.raw.setAttribute(
+              el,
+              localName = L.slot.localName,
+              qualifiedName = L.slot.name,
+              namespaceUri = null,
+              domValue = newSlotName.orNull[String] // null removes the attribute
+            )
+          }
+        case _ =>
+          ()
+      }
+    }
   }
 
   /** @param keepItem         Content items to leave in the parent's DOM – see

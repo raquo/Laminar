@@ -143,7 +143,7 @@ class InserterTakeoverSpec extends UnitSpec {
       unmount()
       dynamicInserter = takeoverInserter
       mount(el)
-      // #Note: `children <--` tears down / restores in contentMap insertion order (a, b).
+      // #Note: parent unmount / remount goes in the order the items joined their owner (a, b).
       tracker
         .assertEvents(
           _.unmounted("a"),

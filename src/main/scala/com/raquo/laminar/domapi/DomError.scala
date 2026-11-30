@@ -33,6 +33,13 @@ object DomError {
   /** An inserter was asked to act on a node that's not its content anymore. */
   val NotOwnContent: String = "NotOwnContent"
 
-  /** An inserter found a node in its span that something outside of Laminar put there. */
+  /** An inserter's trailing sentinel is not after its content, in its parent, anymore,
+    * e.g. because something outside of Laminar moved or removed it.
+    */
+  val MisplacedSentinel: String = "MisplacedSentinel"
+
+  /** An inserter found a node in its span that something outside of Laminar put there.
+    * Only reported if you register [[DomTree.untrackedNodeDomErrorCallback]].
+    */
   val UntrackedNode: String = "UntrackedNode"
 }

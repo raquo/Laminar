@@ -3,7 +3,7 @@ package com.raquo.laminar.inserters
 import com.raquo.airstream.core.Observable
 import com.raquo.ew.JsMap
 import com.raquo.laminar
-import com.raquo.laminar.domapi.{DomApi, DomError}
+import com.raquo.laminar.domapi.DomApi
 import com.raquo.laminar.modifiers.{RenderableInserter, RenderableSeq}
 import com.raquo.laminar.nodes.{ChildNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
@@ -70,8 +70,11 @@ object ChildrenInserter {
     slotName: String | Unit
   ): JsMap[dom.Node, DiffableInserter] = {
 
-    def isContentEnd(ref: dom.Node): Boolean =
+    def isContentEnd(ref: dom.Node): Boolean = {
+      // `null` case only possible if external code has tampered with the
+      // trailing sentinel, and we reach a point where nextSiling == null.
       ref == null || listTrailingSentinelRef.contains(ref)
+    }
 
     // Build an efficiently searchable map of next inserters
     val nextInsertersMap = new JsMap[dom.Node, DiffableInserter]()
@@ -89,16 +92,31 @@ object ChildrenInserter {
     var afterRef: dom.Node = listSentinelNode.ref // last DOM node of the last placed item
     var prevItemRef: dom.Node = listSentinelNode.ref.nextSibling
 
-    // Advance the cursor past the node at `prevItemRef`: remove it if we track it (adjusting the
-    // count), otherwise report it as an external intruder and step over it – left in the DOM and
-    // never part of `currentItemCount` (which starts at the tracked-node count).
+    /** Whether the trailing sentinel is after `node`, so `node` is in our span – see
+      * [[InsertContext.checkTrailingSentinelIsAfter]].
+      */
+    def checkTrailingSentinelIsAfter(node: dom.Node): Boolean =
+      listTrailingSentinelRef.exists { trailingSentinelRef =>
+        InsertContext.checkTrailingSentinelIsAfter(trailingSentinelRef, node = node)
+      }
+
+    // Advance the cursor past the node at `prevItemRef`:
+    //  - remove it if we track it (adjusting the count),
+    //  - otherwise step over it.
+    // An untracked node before our trailing sentinel is an intruder: we report it
+    // (if reports are enabled) and leave it in place, like an element keeps its
+    // foreign children.
+    // Untracked nodes are never part of `currentItemCount`
+    // (which starts at the tracked-node count).
     def removeOrSkipItemAtCursor(): Unit = {
       prevContentMap.get(prevItemRef).fold(ifEmpty = {
-        DomApi.maybeReportDomError(
-          DomError.UntrackedNode,
-          s"Found unexpected node not tracked by Laminar in an inserter in ${DomApi.quoteNode(listParentNode.ref)}: ${DomApi.quoteNode(prevItemRef)}"
-        )
-        prevItemRef = prevItemRef.nextSibling
+        // Found untracked node
+        val untrackedRef = prevItemRef
+        // #Note: Step over it before reporting it: the intruder callback may remove it.
+        prevItemRef = untrackedRef.nextSibling
+        if (checkTrailingSentinelIsAfter(untrackedRef)) {
+          DomApi.untrackedNodeAlerts.send(untrackedRef)
+        }
       }) { prevInserter =>
         val nextPrevItemRef = prevInserter.lastNode.nextSibling
         // Keep the items nested inside prevInserter that the new list re-uses. They're left
@@ -196,9 +214,8 @@ object ChildrenInserter {
           // Correct the count; remaining items will hit the overflow
           // branch above. See the single-node algorithm's note re: issue #120.
           currentItemCount = index + 1
-        } else {
-          prevItemRef = afterSpan
         }
+        prevItemRef = afterSpan
         index += 1
       } else {
         // Refused: skip this item, as if it wasn't in the new list. It lives elsewhere, so
@@ -210,6 +227,12 @@ object ChildrenInserter {
 
     // Delete any leftover previous items
     while (index < currentItemCount && !isContentEnd(prevItemRef)) {
+      removeOrSkipItemAtCursor()
+    }
+
+    // Report any intruders after our last item. Only untracked nodes can be left
+    // before the content end, and they're ours if the trailing sentinel is after them.
+    while (!isContentEnd(prevItemRef) && checkTrailingSentinelIsAfter(prevItemRef)) {
       removeOrSkipItemAtCursor()
     }
 

@@ -10,9 +10,9 @@ import org.scalajs.dom
   *
   * Scope: that Laminar then RECOVERS (produces correct DOM on the next emission, without
   * re-mounting survivors) and REPORTS (an unrecognized node inside a trailing-sentinel span is
-  * flagged via `AirstreamError` and left in place), with lifecycle pinned precisely — including
-  * the bounded leak whereby an externally-removed node is torn down only on parent unmount. These
-  * report paths were previously uncovered. See notes/Testing.md for assertion conventions.
+  * an intruder, reported to `DomApi`'s intruder callbacks – see notes/intruders.md), with
+  * lifecycle pinned precisely — including the bounded leak whereby an externally-removed node is
+  * torn down only on parent unmount. See notes/Testing.md for assertion conventions.
   */
 class InserterExternalMutationSpec extends UnitSpec {
 
@@ -145,8 +145,8 @@ class InserterExternalMutationSpec extends UnitSpec {
 
     withClue("On parent unmount, all live items and the orphaned `b` are torn down exactly once:") {
       unmount()
-      // #Note: teardown walks the contentMap in its original insertion order (a, b, c, d), not
-      // the current DOM order — the orphaned `b` is torn down in its old slot along with the rest.
+      // #Note: parent unmount goes in the order the items joined their owner (a, b, c, d), not
+      // the current DOM order — reorders don't change it, and the orphaned `b` keeps its place.
       tracker.assertEvents(
         _.unmounted("a"),
         _.unmounted("b"),
@@ -158,11 +158,13 @@ class InserterExternalMutationSpec extends UnitSpec {
 
   // `children <--` : a node externally INSERTED inside the span must not break the diff. Both
   // removal loops in `updateChildren` walk the DOM by sibling; an untracked node sitting at the
-  // cursor is reported (AirstreamError) and stepped over (left in place) rather than aborting the
-  // reconcile — so items after the intruder are still removed, and later emissions still land.
+  // cursor is reported (to intruder callbacks) and stepped over (left in place, since the list
+  // itself stays) rather than aborting the reconcile — so items after the intruder are still
+  // removed, and later emissions still land.
 
-  it("`children <--` reconciles around an externally-inserted intruder, reporting it once") {
+  it("`children <--` reconciles around an externally-inserted intruder, reporting it on every reconcile") {
     val tracker = createEventTracker()
+    val intruder = foreignEl("intruder")
     val bus = new EventBus[List[HtmlElement]]
 
     val a = tracker.createSpan("a")
@@ -185,7 +187,7 @@ class InserterExternalMutationSpec extends UnitSpec {
     }
 
     withClue("External code inserts an untracked node between our two content nodes:") {
-      external.insertBefore(foreignEl("intruder"), referenceChild = b)
+      external.insertBefore(intruder, referenceChild = b)
       expectNode(mainTag of (sentinel, span of "a", div of "intruder", span of "b", sentinel))
       tracker
         .assertNoEvents // a pure external DOM insertion: no lifecycle events
@@ -195,13 +197,9 @@ class InserterExternalMutationSpec extends UnitSpec {
     withClue("Dropping `b` still unmounts it, reports the intruder once, and leaves it in place:") {
       // The crux: the intruder sits at the cursor when the diff reaches `b`; without recovery the
       // reconcile would abort here and `b` would never leave. `a` is untouched (no re-mount).
-      withCollectedAirstreamErrors { errors =>
+      withCollectedIntruders { intruders =>
         bus.emit(List(a))
-        assert(errors.size == 1)
-        assertEquals(
-          errors.head.getMessage,
-          "UntrackedNode: Found unexpected node not tracked by Laminar in an inserter in `main`: `div`"
-        )
+        assert(intruders.toList == List(intruder))
       }
       expectNode(mainTag of (sentinel, span of "a", div of "intruder", sentinel))
       tracker
@@ -209,9 +207,13 @@ class InserterExternalMutationSpec extends UnitSpec {
         .clear()
     }
 
-    withClue("The list is still live: a later emission reconciles around the retained intruder:") {
-      bus.emit(List(a, c))
+    withClue("The list is still live: a later emission reconciles around the retained intruder, and reports it again:") {
       // `c` mounts at the cursor (right after `a`, before the intruder); `a` is not re-mounted.
+      // The intruder is now at the tail, which the diff walks too, so it's reported again.
+      withCollectedIntruders { intruders =>
+        bus.emit(List(a, c))
+        assert(intruders.toList == List(intruder))
+      }
       expectNode(mainTag of (sentinel, span of "a", span of "c", div of "intruder", sentinel))
       tracker
         .assertEvents(_.mounted("c"))
@@ -234,6 +236,7 @@ class InserterExternalMutationSpec extends UnitSpec {
 
   it("`children <--` reports a HEAD intruder on each reconcile, and reconciles correctly around it") {
     val tracker = createEventTracker()
+    val intruder = foreignEl("intruder")
     val bus = new EventBus[List[HtmlElement]]
 
     val a = tracker.createSpan("a")
@@ -255,7 +258,7 @@ class InserterExternalMutationSpec extends UnitSpec {
     }
 
     withClue("External code inserts an untracked node at the head, right after the sentinel:") {
-      external.insertBefore(foreignEl("intruder"), referenceChild = a)
+      external.insertBefore(intruder, referenceChild = a)
       expectNode(mainTag of (sentinel, div of "intruder", span of "a", span of "b", sentinel))
       tracker
         .assertNoEvents // a pure external DOM insertion: no lifecycle events
@@ -263,10 +266,9 @@ class InserterExternalMutationSpec extends UnitSpec {
     }
 
     withClue("Dropping `b` reconciles past the head intruder: reports it once, unmounts `b`:") {
-      withCollectedAirstreamErrors { errors =>
+      withCollectedIntruders { intruders =>
         bus.emit(List(a))
-        assert(errors.size == 1)
-        assert(errors.head.getMessage.contains("not tracked by Laminar"))
+        assert(intruders.toList == List(intruder))
       }
       expectNode(mainTag of (sentinel, div of "intruder", span of "a", sentinel))
       tracker
@@ -277,10 +279,9 @@ class InserterExternalMutationSpec extends UnitSpec {
     withClue("Growing the list reports the head intruder AGAIN (re-encountered), and mounts `c`:") {
       // The head intruder sits at the cursor every time `a` is diffed, so each such reconcile
       // reports it anew. `c` still lands correctly (right after `a`), `a` is not re-mounted.
-      withCollectedAirstreamErrors { errors =>
+      withCollectedIntruders { intruders =>
         bus.emit(List(a, c))
-        assert(errors.size == 1)
-        assert(errors.head.getMessage.contains("not tracked by Laminar"))
+        assert(intruders.toList == List(intruder))
       }
       expectNode(mainTag of (sentinel, div of "intruder", span of "a", span of "c", sentinel))
       tracker
@@ -298,13 +299,12 @@ class InserterExternalMutationSpec extends UnitSpec {
   }
 
   // `children <--` : an intruder at the TAIL of the span (right before the trailing sentinel) is
-  // the benign case – the count-terminated removal loops stop exactly when the cursor reaches it,
-  // so it is NEVER visited and NEVER reported, no matter how the list shrinks or grows. It simply
-  // rides along at the tail. This is the property that keeps a trailing external node from
-  // spamming errors on every emission.
+  // treated like one anywhere else in the span: the diff walks all the way to the trailing
+  // sentinel, so it reports the intruder on every reconcile, and leaves it in place.
 
-  it("`children <--` leaves a TAIL intruder untouched and unreported across reconciles") {
+  it("`children <--` reports a TAIL intruder on each reconcile, and leaves it in place") {
     val tracker = createEventTracker()
+    val intruder = foreignEl("intruder")
     val bus = new EventBus[List[HtmlElement]]
 
     val a = tracker.createSpan("a")
@@ -326,17 +326,17 @@ class InserterExternalMutationSpec extends UnitSpec {
     }
 
     withClue("External code inserts an untracked node at the tail, before the trailing sentinel:") {
-      external.insertAfter(foreignEl("intruder"), referenceChild = b)
+      external.insertAfter(intruder, referenceChild = b)
       expectNode(mainTag of (sentinel, span of "a", span of "b", div of "intruder", sentinel))
       tracker
         .assertNoEvents // a pure external DOM insertion: no lifecycle events
         .clear()
     }
 
-    withClue("Dropping `b` unmounts it and stops at the tail intruder WITHOUT reporting it:") {
-      withCollectedAirstreamErrors { errors =>
+    withClue("Dropping `b` unmounts it, and reports the tail intruder:") {
+      withCollectedIntruders { intruders =>
         bus.emit(List(a))
-        assert(errors.isEmpty) // tail intruder is never visited by the count-terminated loop
+        assert(intruders.toList == List(intruder))
       }
       expectNode(mainTag of (sentinel, span of "a", div of "intruder", sentinel))
       tracker
@@ -344,18 +344,21 @@ class InserterExternalMutationSpec extends UnitSpec {
         .clear()
     }
 
-    withClue("Growing the list inserts `c` before the tail intruder, still no report:") {
-      bus.emit(List(a, c))
+    withClue("Growing the list inserts `c` before the tail intruder, and reports it again:") {
+      withCollectedIntruders { intruders =>
+        bus.emit(List(a, c))
+        assert(intruders.toList == List(intruder))
+      }
       expectNode(mainTag of (sentinel, span of "a", span of "c", div of "intruder", sentinel))
       tracker
         .assertEvents(_.mounted("c"))
         .clear()
     }
 
-    withClue("Clearing the list unmounts all tracked items, still without reporting the intruder:") {
-      withCollectedAirstreamErrors { errors =>
+    withClue("Clearing the list unmounts all tracked items, reports the intruder, and leaves it in place:") {
+      withCollectedIntruders { intruders =>
         bus.emit(Nil)
-        assert(errors.isEmpty)
+        assert(intruders.toList == List(intruder))
       }
       expectNode(mainTag of (sentinel, div of "intruder", sentinel))
       tracker
@@ -434,12 +437,14 @@ class InserterExternalMutationSpec extends UnitSpec {
     }
   }
 
-  // The intruder-report path: a node externally INSERTED inside a trailing-sentinel span is an
-  // unauthorized addition. On teardown Laminar reports it (AirstreamError) and steps over it,
-  // leaving it in place, while still unmounting all of its own tracked content exactly once.
+  // The intruder teardown path: a node externally INSERTED inside a trailing-sentinel span is an
+  // intruder. When Laminar removes all of the span's content, it reports the intruder
+  // (to intruder callbacks) and removes it too, like removing an element removes its foreign children,
+  // while still unmounting all of its own tracked content exactly once.
 
   it("`children.command <--` reports an externally-inserted intruder node on RemoveAll") {
     val tracker = createEventTracker()
+    val intruder = foreignEl("intruder")
     val cmdBus = new EventBus[CollectionCommand[Node]]
 
     val a = tracker.createDiv("a")
@@ -462,20 +467,19 @@ class InserterExternalMutationSpec extends UnitSpec {
     }
 
     withClue("External code inserts an untracked node between our two content nodes:") {
-      external.insertBefore(foreignEl("intruder"), referenceChild = b)
+      external.insertBefore(intruder, referenceChild = b)
       expectNode(div of ("Hello", sentinel, div of "a", div of "intruder", div of "b", sentinel, div of "World"))
       tracker
         .assertNoEvents // a pure external DOM insertion: no lifecycle events
         .clear()
     }
 
-    withClue("RemoveAll removes and unmounts our content, reports the intruder, leaves it in place:") {
-      withCollectedAirstreamErrors { errors =>
+    withClue("RemoveAll removes and unmounts our content, and reports and removes the intruder:") {
+      withCollectedIntruders { intruders =>
         cmdBus.emit(CollectionCommand.RemoveAll)
-        assert(errors.size == 1)
-        assert(errors.head.getMessage.contains("not tracked by Laminar"))
+        assert(intruders.toList == List(intruder))
       }
-      expectNode(div of ("Hello", sentinel, div of "intruder", sentinel, div of "World"))
+      expectNode(div of ("Hello", sentinel, sentinel, div of "World"))
       tracker.assertEvents(
         _.unmounted("a"),
         _.unmounted("b")
@@ -483,12 +487,13 @@ class InserterExternalMutationSpec extends UnitSpec {
     }
   }
 
-  // Same intruder-report path, reached through a TAKEOVER of a `children <--` span (rather than
+  // Same intruder teardown path, reached through a TAKEOVER of a `children <--` span (rather than
   // a command), to show it is a general teardown property. Because the takeover rides the
   // element's own unmount / remount, the old children mount twice and unmount twice in total.
 
-  it("takeover of a `children <--` span reports an externally-inserted intruder while tearing it down") {
+  it("takeover of a `children <--` span reports and removes an externally-inserted intruder while tearing it down") {
     val tracker = createEventTracker()
+    val intruder = foreignEl("intruder")
     val childrenBus = new EventBus[List[Node]]
     val childBus = new EventBus[String]
 
@@ -514,7 +519,7 @@ class InserterExternalMutationSpec extends UnitSpec {
     }
 
     withClue("External code inserts an untracked node inside the `children <--` span:") {
-      external.insertBefore(foreignEl("intruder"), referenceChild = b)
+      external.insertBefore(intruder, referenceChild = b)
       expectNode(div of ("Hello ", sentinel, sentinel, div of "a", div of "intruder", div of "b", sentinel, " world"))
       tracker
         .assertNoEvents // a pure external DOM insertion: no lifecycle events
@@ -542,13 +547,12 @@ class InserterExternalMutationSpec extends UnitSpec {
         .clear()
     }
 
-    withClue("`child <--` takes over: old children are torn down, intruder is reported and kept:") {
-      withCollectedAirstreamErrors { errors =>
+    withClue("`child <--` takes over: old children are torn down, intruder is reported and removed:") {
+      withCollectedIntruders { intruders =>
         childBus.emit("k")
-        assert(errors.size == 1)
-        assert(errors.head.getMessage.contains("not tracked by Laminar"))
+        assert(intruders.toList == List(intruder))
       }
-      expectNode(div of ("Hello ", sentinel, sentinel, div of "k", div of "intruder", " world"))
+      expectNode(div of ("Hello ", sentinel, sentinel, div of "k", " world"))
       tracker.assertEvents(
         _.elementCreated("k"),
         _.unmounted("a"),

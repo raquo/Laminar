@@ -892,7 +892,7 @@ class InserterMoveSpec extends UnitSpec {
     withClue("shrink the span to a single content node while moved (the trailing two unmount):") {
       innerVar.set(List(n1))
       expectNode(div.of("H", sentinel, sentinel, span of "n1", sentinel, span of "A", sentinel))
-      // #Note: `children <--` tears down in contentMap insertion order (n2, n3).
+      // #Note: `children <--` tears down in DOM order (n2, n3).
       tracker
         .assertEvents(
           _.unmounted("n2"),

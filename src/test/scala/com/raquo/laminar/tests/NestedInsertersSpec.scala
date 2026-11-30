@@ -291,7 +291,7 @@ class NestedInsertersSpec extends UnitSpec {
       innerVar.set(Nil)
       // Back to the bare [leading, trailing] pair – the span didn't collapse or lose its anchors.
       expectNode(div.of("H", sentinel, span of "A", sentinel, sentinel, sentinel))
-      // #Note: `children <--` tears down in contentMap insertion order (n1, n2).
+      // #Note: `children <--` tears down in DOM order (n1, n2).
       tracker
         .assertEvents(
           _.unmounted("n1"),

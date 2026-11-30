@@ -22,6 +22,8 @@ object DomDefsGenerator {
       val normalized = keyKind.replace("[_]", "")
       if (keyKind == "HtmlTag[_]") {
         "HtmlTag" // Call HtmlTag.apply factory method instead of `new HtmlTag`
+      } else if (keyKind == "GlobalAttr") {
+        "GlobalAttr" // Call GlobalAttr.apply factory method instead of `new GlobalAttr`
       } else {
         super.keyKindConstructor(keyKind)
       }

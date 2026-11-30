@@ -100,3 +100,7 @@ lazy val el: Div = div(
 On the second mount, `a` is removed, then the DOM refuses to put `el` into itself. `el` stays empty.
 
 Why we don't check first: the "remove first" path runs when there's no last seen node of our own to replace, so the content it removes usually comes from a previous mount or a previous inserter. Keeping that content after a refusal would mount it again, with the logic that `fn` (or the new emission) was meant to replace, e.g. `onMountInsert` content parked while waiting for a web component, which may use the previous mount's dead owner.
+
+## Nodes inserted into an inserter's span by external code
+
+Third-party code (browser extensions, Google Translate, scripts using the DOM API directly) can insert nodes inside an inserter's span. Laminar treats these _intruders_ like foreign children of a plain element: it moves them along with their span, and removes them when the span's content is removed. So their authors must be ready for those nodes to be removed from the DOM. Laminar doesn't report intruders unless you register an intruder callback (`DomApi.untrackedNodeAlerts`). If external code moves or removes an inserter's trailing sentinel, Laminar can only partly detect that: it reports a `MisplacedSentinel` error, and stops treating the nodes after the inserter's content as intruders, but some cases go unnoticed. Inserters without a trailing sentinel (`child <--`, `text <--` in a static spot) can't tell intruders from their next sibling, so they ignore them. See [intruders.md](intruders.md).
