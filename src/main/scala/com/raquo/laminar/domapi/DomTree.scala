@@ -77,10 +77,10 @@ trait DomTree {
     slotName: String | Unit
   ): Boolean = {
     val nextParentAndOwner = Some((parent, owner))
-    child.willSetParent(nextParentAndOwner)
+    child.willSetParent(nextParentAndOwner) // unmount hooks see the element's old slot.
 
     // 1. Update DOM
-    child.applySlot(parent, slotName) // #TODO[Integrity] should we apply the slot before or after willSetParent?
+    child.applySlot(parent, slotName)
     val maybeDomError = raw.appendChild(parent = parent.ref, child = child.ref)
     maybeDomError.foreach { e =>
       maybeReportDomError(e, s"Can not append ${quoteNode(child.ref)} to ${quoteNode(parent.ref)}")

@@ -193,6 +193,42 @@ class SlotSpec extends UnitSpec {
     }
   }
 
+  it("unmount hooks see the element's old slot, and mount hooks see its new slot") {
+    val tracker = createEventTracker()
+    def logSlot(hook: String, el: Span): Unit = {
+      tracker.logRaw(s"$hook:slot=${el.ref.getAttribute("slot")}")
+    }
+    val a = tracker.createSpan(
+      "A",
+      onMountCallback(ctx => logSlot("onMount", ctx.thisNode)),
+      onUnmountCallback(el => logSlot("onUnmount", el))
+    )
+    val mountedHost = div()
+    val detachedHost = div()
+    mountedHost.amend(new Slot("prefix")(a))
+    mount(mountedHost)
+    tracker.clear()
+
+    withClue("moving into a detached parent unmounts the element before re-slotting it:") {
+      detachedHost.amend(new Slot("suffix")(a))
+      tracker.assertEvents(
+        _.unmounted("A"),
+        _.rawEvent("onUnmount:slot=prefix")
+      ).clear()
+      a.ref.parentNode shouldBe detachedHost.ref
+      a.ref.getAttribute("slot") shouldBe "suffix"
+    }
+
+    withClue("moving back into the mounted parent re-slots the element before mounting it:") {
+      mountedHost.amend(new Slot("prefix")(a))
+      tracker.assertEvents(
+        _.mounted("A"),
+        _.rawEvent("onMount:slot=prefix")
+      ).clear()
+      a.ref.parentNode shouldBe mountedHost.ref
+    }
+  }
+
   it("re-slotting a moved group re-slots only its live span, leaving a sibling-stolen node's slot with its new host") {
     // A nested group's slot reconcile (`NestedGroup.applySlot`) must re-slot only the inner nodes
     // still in the group's span. A node a THIRD slot stole out of the group keeps that slot's
