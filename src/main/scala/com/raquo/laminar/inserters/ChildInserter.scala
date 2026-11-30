@@ -64,7 +64,10 @@ object ChildInserter {
           // Anything that does exist in the DOM, is not ours. Clean it up first.
           // The previous content may already contain `newChildNode` (even nested inside
           // one of its dynamic items) – if so, it's left in place, not unmounted.
-          ctx.removeAllContent(keepItem = newChildNode, nextInserterType = InserterType.SimpleType)
+          ctx.removeAllContent(
+            keepItem = newChildNode,
+            nextInserterType = InserterType.SimpleType
+          )
           // Render the new child (or move it into place, if it was retained above)
           DomApi.insertChildAfter(
             parent = ctx.currentParentNode,
@@ -83,13 +86,17 @@ object ChildInserter {
             newChild = newChildNode,
             slotName = slotName
           )
-          // Clear any other stale tracked nodes, unless the DOM refused the new child,
-          // in which case we keep our current content as it is.
-          // Usually there are none, There could be some if switching
-          // from a multi-node inserter like `children <--` to `child <--`.
-          // #TODO - would be nice if we could remove those before inserting the new node...
+          // Remove any other stale tracked nodes, keeping the new child, unless the DOM refused it,
+          // in which case we keep our current content as it is. In practice there are none: we only
+          // get here after this subscription's own previous emission, which left one tracked node,
+          // the one just replaced. Content of other inserter types is cleared in the branch above.
+          // So this call only updates `contentMap` to track the new child instead of the old one.
+          // We're being overly defensive here.
           if (hasSwitched) {
-            ctx.removeAllContent(keepItem = newChildNode, nextInserterType = InserterType.SimpleType)
+            ctx.removeAllContent(
+              keepItem = newChildNode,
+              nextInserterType = InserterType.SimpleType
+            )
           }
           hasSwitched
         }

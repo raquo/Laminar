@@ -386,25 +386,15 @@ class DynamicInserter private (
       throw new Exception("Can not removeFromDynamicList: nested group not found (addToDynamicList was not called first). This is a bug in Laminar.")
     )
     if (group.leadingSentinel.ref.parentNode == parent.ref) {
-      // This list still hosts the group's span – a genuine removal – #Note: probably – see below
+      // This list still hosts the group's span – a genuine removal.
       group.removeFromParent(keepNestedItem, newKeptItemOwner)
       core.nestedGroupOpt = js.undefined
     } else {
-      // The group was already moved to a different parent, stolen by its new host, so there is
-      // nothing to remove here (like DomApi.removeChild is a no-op when the parent no longer
-      // contains the child).
-      // #Note: stealing can also happen without changing parent!
-      //  1. Thieving dynamic inserter could be a sibling of the original parent dynamic inserter
-      //  2. Thieving DYNAMIC inserter could be a CHILD of the original parent dynamic inserter
-      //      - even though there's logical (inserter) nesting, in the DOM, there is no extra
-      //        nesting, so the parents match.
-      // In both cases, we avoid the problem by not calling `removeFromDynamicList`:
-      //  1. The stolen node would be out of bounds of the original parent inserter in the DOM,
-      //     so we would not reach it through iteration in `updateChildren`... I think...
-      //  2. In `updateChildren` we basically only walk over the `stableFirstNode`-s of inserters,
-      //     calling those inserters' methods to manage their nodes inside. So we wouldn't call
-      //     `removeFromDynamicList` directly from `updateChildren` on a node that now sits inside
-      //     a child dynamic inserter – managing that node is now delegated to that child.
+      // Defensive only: like DomApi.removeChild, do nothing if the group is no longer here.
+      // Callers only reach a group through a node in their own span, so the group is always
+      // in `parent`. A stolen group is never reached at all, even when its thief is in the
+      // same parent: a sibling thief moved its span out of ours, and a child thief's span is
+      // stepped over whole, via its `lastNode`.
     }
   }
 
