@@ -278,8 +278,39 @@ class DomApiSpec extends UnitSpec {
       expectNode(div.of(span of "in parent"))
 
       assertEquals(errors.size, 1)
-      assert(errors.head.getMessage.contains("NotFoundError"), errors.head.getMessage)
+      val error = errors.head.asInstanceOf[DomError]
+      assertEquals(error.kind, DomError.NotFoundError)
+      // The browser's own message follows, and varies between browsers.
+      assert(
+        error.description.startsWith("Can not insert `span` into `div` after `span`: "),
+        error.description
+      )
+      assertEquals(error.getMessage, s"NotFoundError: ${error.description}")
     }
+  }
+
+  it("appendChild: reports the kind, the operation and the nodes when the DOM refuses") {
+    val inner = div(idAttr := "inner")
+    val outer = div(idAttr := "outer", inner)
+    mount(outer)
+
+    withCollectedAirstreamErrors { errors =>
+      val appended = DomApi.appendChild(
+        parent = inner,
+        owner = inner,
+        child = outer,
+        slotName = js.undefined
+      )
+      assert(!appended)
+      assertEquals(errors.size, 1)
+      val error = errors.head.asInstanceOf[DomError]
+      assertEquals(error.kind, DomError.HierarchyRequestError)
+      assert(
+        error.description.startsWith("Can not append `div#outer` to `div#inner`: "),
+        error.description
+      )
+    }
+    expectNode(div.of(idAttr is "outer", div.of(idAttr is "inner")))
   }
 
   it("replaceChild: reports when oldChild is not a child of parent, and changes nothing") {
@@ -302,7 +333,10 @@ class DomApiSpec extends UnitSpec {
       )
       assert(!replaced)
       assertEquals(errors.size, 1)
-      assert(errors.head.getMessage.contains("NotFoundError"), errors.head.getMessage)
+      assertEquals(
+        errors.head.getMessage,
+        "NotFoundError: Can not replace `span` with `span`: the old node is not a child of `div`"
+      )
     }
     tracker.assertNoEvents.clear()
     assertEquals(oldChild.maybeParent, Some(otherParent))

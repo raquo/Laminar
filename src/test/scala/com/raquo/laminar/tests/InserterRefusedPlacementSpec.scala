@@ -214,7 +214,12 @@ class InserterRefusedPlacementSpec extends UnitSpec {
       withCollectedAirstreamErrors { errors =>
         items.set(List(a, g, c))
         assert(errors.size == 1, s"errors: ${errors.mkString("; ")}")
-        assert(errors.head.getMessage.contains("its own content"), errors.head.getMessage)
+        assert(
+          errors.head.getMessage.startsWith(
+            "HierarchyRequestError: Can not move inserter into its own content in `div`: `#document > "
+          ),
+          errors.head.getMessage
+        )
       }
       tracker.assertEvents(_.mounted("c")).clear()
       expectNode(
@@ -349,6 +354,56 @@ class InserterRefusedPlacementSpec extends UnitSpec {
         _.mounted("b")
       ).clear()
       expectNode(host.ref, div.of("host", sentinel, span of "b"))
+    }
+  }
+
+  it("onMountInsert removes its previous content first, so a refused inserter leaves the spot empty") {
+    val tracker = createEventTracker()
+    val a = tracker.createSpan("a")
+    val b = tracker.createSpan("b")
+    var nextInserter: Inserter = a
+    val host = tracker.createDiv("host", onMountInsert(_ => nextInserter))
+    val x = tracker.createDiv("x", host)
+    // g renders x, which contains host, so g can't go into host.
+    val g: Inserter = children <-- Val(List[Inserter](x))
+    val outer = div(g)
+    tracker.clear()
+    val t = new Toggle(outer)
+
+    withClue("mount: a is placed:") {
+      mount(t.root)
+      tracker.assertEvents(_.mounted("x"), _.mounted("host"), _.mounted("a")).clear()
+    }
+
+    withClue("unmount:") {
+      t.show.set(false)
+      tracker.assertEvents(_.unmounted("x"), _.unmounted("host"), _.unmounted("a")).clear()
+    }
+
+    withClue("remount with g: a is removed, then g is refused, and stays where it was:") {
+      nextInserter = g
+      withCollectedAirstreamErrors { errors =>
+        t.show.set(true)
+        assert(errors.size == 1, s"errors: ${errors.mkString("; ")}")
+        assert(errors.head.getMessage.contains("its own content"), errors.head.getMessage)
+      }
+      // a was removed while unmounted, so it doesn't mount or unmount.
+      tracker.assertEvents(_.mounted("x"), _.mounted("host")).clear()
+      expectNode(outer.ref, div.of(sentinel, div.of("x", div.of("host", sentinel)), sentinel))
+    }
+
+    withClue("remount with b: b is placed as usual:") {
+      t.show.set(false)
+      nextInserter = b
+      t.show.set(true)
+      tracker.assertEvents(
+        _.unmounted("x"),
+        _.unmounted("host"),
+        _.mounted("x"),
+        _.mounted("host"),
+        _.mounted("b")
+      ).clear()
+      expectNode(outer.ref, div.of(sentinel, div.of("x", div.of("host", sentinel, span of "b")), sentinel))
     }
   }
 

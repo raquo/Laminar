@@ -466,8 +466,10 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
         assert(span1.ref.parentNode == otherParent.ref) // thief keeps it
         // span2 had nowhere to go, which is likely a mistake, so it's reported.
         assertEquals(errors.size, 1)
-        assert(errors.head.isInstanceOf[DomError])
-        assert(errors.head.getMessage.contains("old node not found in this inserter"), errors.head.getMessage)
+        assertEquals(
+          errors.head.getMessage,
+          "NotOwnContent: CollectionCommand.Replace(`span`, `span`): old node not found in this inserter, so the new node was not inserted"
+        )
         errors.clear()
       }
 
@@ -527,7 +529,10 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
     withCollectedAirstreamErrors { errors =>
       commandBus.writer.onNext(Insert(x, atIndex = 99))
       assert(errors.size == 1, s"out-of-range Insert should report one error, got: ${errors.mkString("; ")}")
-      assert(errors.head.isInstanceOf[DomError])
+      assertEquals(
+        errors.head.getMessage,
+        "IndexOutOfBounds: CollectionCommand.Insert(`div`, atIndex = 99): index is out of bounds by 96, clamped to the end of the span"
+      )
     }
     expectChildren("index past the end clamps to append:", span of text0, span of text1, span of text2, div of text3)
     commandBus.writer.onNext(Remove(x))

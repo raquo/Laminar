@@ -198,7 +198,10 @@ class InserterExternalMutationSpec extends UnitSpec {
       withCollectedAirstreamErrors { errors =>
         bus.emit(List(a))
         assert(errors.size == 1)
-        assert(errors.head.getMessage.contains("not tracked by Laminar"))
+        assertEquals(
+          errors.head.getMessage,
+          "UntrackedNode: Found unexpected node not tracked by Laminar in an inserter in `main`: `div`"
+        )
       }
       expectNode(mainTag of (sentinel, span of "a", div of "intruder", sentinel))
       tracker

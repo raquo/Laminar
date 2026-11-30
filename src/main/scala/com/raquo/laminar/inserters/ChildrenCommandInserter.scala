@@ -2,12 +2,11 @@ package com.raquo.laminar.inserters
 
 import com.raquo.airstream.core.EventStream
 import com.raquo.ew.JsSet
-import com.raquo.laminar.domapi.DomApi
+import com.raquo.laminar.domapi.{DomApi, DomError}
 import com.raquo.laminar.modifiers.RenderableNode
-import com.raquo.laminar.nodes.{ChildNode, CommentNode}
+import com.raquo.laminar.nodes.ChildNode
 import org.scalajs.dom
 
-import scala.scalajs.js
 import scala.scalajs.js.|
 
 /** Note: this is a low level inserter. It is the fastest one in certain cases,
@@ -116,7 +115,10 @@ object ChildrenCommandInserter {
         }
         if (stepsLeft != 0) {
           val clampedTo = if (atIndex >= 0) "end" else "start"
-          DomApi.maybeReportDomError(s"CollectionCommand.Insert(`${DomApi.debugNodeDescription(node.ref)}`, atIndex = ${atIndex}): index out of bounds by ${Math.abs(stepsLeft.toLong)}, clamped to the ${clampedTo} of the span.")
+          DomApi.maybeReportDomError(
+            DomError.IndexOutOfBounds,
+            s"CollectionCommand.Insert(${DomApi.quoteNode(node.ref)}, atIndex = ${atIndex}): index is out of bounds by ${Math.abs(stepsLeft.toLong)}, clamped to the ${clampedTo} of the span"
+          )
         }
         if (
           DomApi.insertChildBefore(
@@ -162,7 +164,10 @@ object ChildrenCommandInserter {
           // The old node was removed, or taken by someone else, so the new node has nowhere
           // to go. That's likely a mistake, so we report it, unlike a `Remove` of such a node.
           ctx.contentMap.delete(oldNode.ref)
-          DomApi.maybeReportDomError(s"CollectionCommand.Replace(`${DomApi.debugNodeDescription(oldNode.ref)}`, `${DomApi.debugNodeDescription(newNode.ref)}`): old node not found in this inserter, so the new node was not inserted.")
+          DomApi.maybeReportDomError(
+            DomError.NotOwnContent,
+            s"CollectionCommand.Replace(${DomApi.quoteNode(oldNode.ref)}, ${DomApi.quoteNode(newNode.ref)}): old node not found in this inserter, so the new node was not inserted"
+          )
         }
 
       case CollectionCommand.RemoveAll =>

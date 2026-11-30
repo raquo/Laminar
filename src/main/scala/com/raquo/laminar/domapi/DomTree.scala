@@ -25,16 +25,31 @@ trait DomTree {
     */
   var shouldReportDomErrors: Boolean = true
 
-  def maybeReportDomError(e: dom.DOMException): Unit = {
+  /** Reports an exception thrown by the DOM as a [[DomError]] of the exception's kind.
+    *
+    * @param operation e.g. "Can not append `span` to `div`". The browser's message is
+    *                  appended to it. Only evaluated if the error is reported.
+    */
+  def maybeReportDomError(e: dom.DOMException, operation: => String): Unit = {
     if (shouldReportDomErrors) {
-      AirstreamError.sendUnhandledError(new DomError(s"${e.name}: ${e.message}"))
+      AirstreamError.sendUnhandledError(
+        new DomError(e.name, s"$operation: ${e.message}")
+      )
     }
   }
 
-  def maybeReportDomError(message: String): Unit = {
+  /** @param kind        See [[DomError.kind]]
+    * @param description Only evaluated if the error is reported.
+    */
+  def maybeReportDomError(kind: String, description: => String): Unit = {
     if (shouldReportDomErrors) {
-      AirstreamError.sendUnhandledError(new DomError(message))
+      AirstreamError.sendUnhandledError(new DomError(kind, description))
     }
+  }
+
+  /** e.g. "`div#main`", for error descriptions. */
+  private[laminar] def quoteNode(node: dom.Node): String = {
+    s"`${DomApi.debugNodeDescription(node)}`"
   }
 
   // @Note End users, you should achieve your DOM manipulation goals using the many <-- and --> methods that Laminar offers.
@@ -67,7 +82,9 @@ trait DomTree {
     // 1. Update DOM
     child.applySlot(parent, slotName) // #TODO[Integrity] should we apply the slot before or after willSetParent?
     val maybeDomError = raw.appendChild(parent = parent.ref, child = child.ref)
-    maybeDomError.foreach(maybeReportDomError)
+    maybeDomError.foreach { e =>
+      maybeReportDomError(e, s"Can not append ${quoteNode(child.ref)} to ${quoteNode(parent.ref)}")
+    }
     val appended = maybeDomError.isEmpty
     if (appended) {
       // 3. Update child
@@ -87,7 +104,9 @@ trait DomTree {
     if (child.ref.parentNode == parent.ref) {
       child.willSetParent(maybeNextParentAndOwner = None)
       val maybeDomError = raw.removeChild(parent = parent.ref, child = child.ref)
-      maybeDomError.foreach(maybeReportDomError)
+      maybeDomError.foreach { e =>
+        maybeReportDomError(e, s"Can not remove ${quoteNode(child.ref)} from ${quoteNode(parent.ref)}")
+      }
       removed = maybeDomError.isEmpty
       if (removed) {
         child.setParent(maybeNextParentAndOwner = None)
@@ -116,7 +135,9 @@ trait DomTree {
       newChild = newChild.ref,
       referenceChild = referenceChildRef
     )
-    maybeDomError.foreach(maybeReportDomError)
+    maybeDomError.foreach { e =>
+      maybeReportDomError(e, s"Can not insert ${quoteNode(newChild.ref)} into ${quoteNode(parent.ref)} before ${quoteNode(referenceChildRef)}")
+    }
     val inserted = maybeDomError.isEmpty
     if (inserted) {
       newChild.setParent(nextParentAndOwner)
@@ -144,7 +165,9 @@ trait DomTree {
       newChild = newChild.ref,
       referenceChild = referenceChildRef
     )
-    maybeDomError.foreach(maybeReportDomError)
+    maybeDomError.foreach { e =>
+      maybeReportDomError(e, s"Can not insert ${quoteNode(newChild.ref)} into ${quoteNode(parent.ref)} after ${quoteNode(referenceChildRef)}")
+    }
     val inserted = maybeDomError.isEmpty
     if (inserted) {
       newChild.setParent(nextParentAndOwner)
@@ -185,7 +208,9 @@ trait DomTree {
     } else {
       raw.appendChild(parent = parent.ref, child = child.ref)
     }
-    maybeDomError.foreach(maybeReportDomError)
+    maybeDomError.foreach { e =>
+      maybeReportDomError(e, s"Can not insert ${quoteNode(child.ref)} into ${quoteNode(parent.ref)} at index $index")
+    }
     inserted = maybeDomError.isEmpty
 
     if (inserted) {
@@ -219,7 +244,10 @@ trait DomTree {
     // Check what the DOM would refuse before the willSetParent-s: those unmount `oldChild`
     // (and maybe `newChild`), which can't be undone if the DOM then refuses.
     if (oldChild.ref.parentNode ne parent.ref) {
-      maybeReportDomError(s"NotFoundError: Can not replace `${DomApi.debugNodeDescription(oldChild.ref)}` with `${DomApi.debugNodeDescription(newChild.ref)}`: the old node is not a child of `${DomApi.debugNodeDescription(parent.ref)}`")
+      maybeReportDomError(
+        DomError.NotFoundError,
+        s"Can not replace ${quoteNode(oldChild.ref)} with ${quoteNode(newChild.ref)}: the old node is not a child of ${quoteNode(parent.ref)}"
+      )
       false
     } else if (oldChild eq newChild) {
       // Keep it as it is. Not reassigning `owner`: that could e.g. end the parking of
@@ -229,7 +257,10 @@ trait DomTree {
       (newChild.ref eq parent.ref) ||
       raw.isDescendantOf(parent.ref, ancestor = newChild.ref)
     ) {
-      maybeReportDomError(s"HierarchyRequestError: Can not replace `${DomApi.debugNodeDescription(oldChild.ref)}` with `${DomApi.debugNodeDescription(newChild.ref)}`: the new node is or contains the parent `${DomApi.debugNodeDescription(parent.ref)}`")
+      maybeReportDomError(
+        DomError.HierarchyRequestError,
+        s"Can not replace ${quoteNode(oldChild.ref)} with ${quoteNode(newChild.ref)}: the new node is or contains the parent ${quoteNode(parent.ref)}"
+      )
       false
     } else {
       val newChildNextParentAndOwner = Some((parent, owner))
@@ -244,7 +275,9 @@ trait DomTree {
         newChild = newChild.ref,
         oldChild = oldChild.ref
       )
-      maybeDomError.foreach(maybeReportDomError)
+      maybeDomError.foreach { e =>
+        maybeReportDomError(e, s"Can not replace ${quoteNode(oldChild.ref)} with ${quoteNode(newChild.ref)} in ${quoteNode(parent.ref)}")
+      }
       val replaced = maybeDomError.isEmpty
 
       if (replaced) {

@@ -21,6 +21,7 @@ trait DomDebug {
   /** @return e.g. a, div#mainSection, span.sideNote.sizeSmall */
   def debugNodeDescription(node: dom.Node): String = {
     node match {
+      case null => "<null>"
       case el: dom.html.Element =>
         val id = el.id
         val suffixStr = if (id.nonEmpty) {

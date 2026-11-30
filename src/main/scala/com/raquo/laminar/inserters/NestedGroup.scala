@@ -1,7 +1,7 @@
 package com.raquo.laminar.inserters
 
 import com.raquo.airstream.ownership._
-import com.raquo.laminar.domapi.DomApi
+import com.raquo.laminar.domapi.{DomApi, DomError}
 import com.raquo.laminar.nodes.{OwnerNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
 
@@ -143,7 +143,8 @@ final class NestedGroup(
       // content creates an owner cycle that never unmounts.
       // This also rules out moving content elements into their own descendants below.
       DomApi.maybeReportDomError(
-        s"Can not move inserter into its own content: `${DomApi.debugPath(leadingSentinel.ref).mkString(" > ")}`"
+        DomError.HierarchyRequestError,
+        s"Can not move inserter into its own content in ${DomApi.quoteNode(newParent.ref)}: `${DomApi.debugPath(leadingSentinel.ref).mkString(" > ")}`"
       )
       false
     } else if (!afterRefOpt.forall(NestedGroup.canInsertAfterRef(newParent, _))) {
@@ -192,11 +193,14 @@ final class NestedGroup(
       while (continue) {
         val nextNode = node.nextSibling // capture before `insertAfter` moves `node` away
         continue = node ne lastRef
+        // Can't fail after `moveTo`'s checks
         DomApi.raw.insertAfter(
           parent = parentRef,
           newChild = node,
           referenceChild = reference
-        ).foreach(DomApi.maybeReportDomError) // can't fail after `moveTo`'s checks
+        ).foreach { e =>
+          DomApi.maybeReportDomError(e, s"Can not move inserter's node ${DomApi.quoteNode(node)} after ${DomApi.quoteNode(reference)} in ${DomApi.quoteNode(parentRef)}")
+        }
         reference = node
         node = nextNode
       }
@@ -234,7 +238,10 @@ final class NestedGroup(
         referenceChild = afterRef
       )
     }
-    maybeDomError.foreach(DomApi.maybeReportDomError)
+    maybeDomError.foreach { e =>
+      val where = afterRefOpt.fold(ifEmpty = "at the end")(afterRef => s"after ${DomApi.quoteNode(afterRef)}")
+      DomApi.maybeReportDomError(e, s"Can not move inserter into ${DomApi.quoteNode(newParent.ref)} $where")
+    }
 
     nestedInsertContext.trailingSentinelNodeOpt.foreach { trailingSentinel =>
       DomApi.insertChildAfter(
@@ -324,7 +331,8 @@ object NestedGroup {
       true
     } else {
       DomApi.maybeReportDomError(
-        s"NotFoundError: Can not place inserter after `${DomApi.debugNodeDescription(afterRef)}`: it's not a child of `${DomApi.debugNodeDescription(parent.ref)}`"
+        DomError.NotFoundError,
+        s"Can not place inserter after ${DomApi.quoteNode(afterRef)}: it's not a child of ${DomApi.quoteNode(parent.ref)}"
       )
       false
     }

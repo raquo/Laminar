@@ -3,7 +3,7 @@ package com.raquo.laminar.inserters
 import com.raquo.airstream.core.Observable
 import com.raquo.ew.JsMap
 import com.raquo.laminar
-import com.raquo.laminar.domapi.DomApi
+import com.raquo.laminar.domapi.{DomApi, DomError}
 import com.raquo.laminar.modifiers.{RenderableInserter, RenderableSeq}
 import com.raquo.laminar.nodes.{ChildNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
@@ -95,7 +95,8 @@ object ChildrenInserter {
     def removeOrSkipItemAtCursor(): Unit = {
       prevContentMap.get(prevItemRef).fold(ifEmpty = {
         DomApi.maybeReportDomError(
-          s"Found unexpected node not tracked by Laminar: `${DomApi.debugNodeDescription(prevItemRef)}`"
+          DomError.UntrackedNode,
+          s"Found unexpected node not tracked by Laminar in an inserter in ${DomApi.quoteNode(listParentNode.ref)}: ${DomApi.quoteNode(prevItemRef)}"
         )
         prevItemRef = prevItemRef.nextSibling
       }) { prevInserter =>

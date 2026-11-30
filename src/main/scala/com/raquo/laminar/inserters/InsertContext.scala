@@ -1,7 +1,7 @@
 package com.raquo.laminar.inserters
 
 import com.raquo.ew.{JsArray, JsMap}
-import com.raquo.laminar.domapi.DomApi
+import com.raquo.laminar.domapi.{DomApi, DomError}
 import com.raquo.laminar.nodes._
 import org.scalajs.dom
 
@@ -387,7 +387,8 @@ final class InsertContext(
             // node sitting before it is an unauthorized addition. Report it and step over it
             // (we leave it in place – it isn't ours to remove).
             DomApi.maybeReportDomError(
-              s"Found unexpected node not tracked by Laminar: `${DomApi.debugNodeDescription(childRef)}`"
+              DomError.UntrackedNode,
+              s"Found unexpected node not tracked by Laminar in an inserter in ${DomApi.quoteNode(currentParentNode.ref)}: ${DomApi.quoteNode(childRef)}"
             )
             maybeRef = childRef.nextSibling
           } else {
