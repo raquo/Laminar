@@ -226,7 +226,7 @@ trait HtmlTags {
 
   /**
     * Represents the content of an HTML document. There is only one body
-    *   element in a document.
+    * element in a document.
     *
     *  - [[https://developer.mozilla.org/en-US/docs/Web/HTML/Element/body body @ MDN]]
     *  - [[https://developer.mozilla.org/en-US/docs/Web/API/HTMLBodyElement HTMLBodyElement @ MDN]]
@@ -344,7 +344,7 @@ trait HtmlTags {
 
 
   /**
-    * Strikethrough element, used for that is no longer accurate or relevant.
+    * Strikethrough element, used for content that is no longer accurate or relevant.
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/HTML/Element/s s @ MDN]]
     */
@@ -446,7 +446,7 @@ trait HtmlTags {
 
 
   /**
-    * Defines a remolazy val from the document.
+    * Defines a removal from the document.
     *
     *  - [[https://developer.mozilla.org/en-US/docs/Web/HTML/Element/del del @ MDN]]
     *  - [[https://developer.mozilla.org/en-US/docs/Web/API/HTMLModElement HTMLModElement @ MDN]]
@@ -617,7 +617,7 @@ trait HtmlTags {
 
 
   /**
-    * Defines an item of an list.
+    * Defines an item of a list.
     *
     *  - [[https://developer.mozilla.org/en-US/docs/Web/HTML/Element/li li @ MDN]]
     *  - [[https://developer.mozilla.org/en-US/docs/Web/API/HTMLLIElement HTMLLIElement @ MDN]]

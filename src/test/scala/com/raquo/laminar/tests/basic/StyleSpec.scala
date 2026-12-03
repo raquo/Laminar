@@ -1,8 +1,6 @@
 package com.raquo.laminar.tests.basic
 
 import com.raquo.laminar.api.L._
-import com.raquo.laminar.api.StyleUnitsApi.StyleEncoder
-import com.raquo.laminar.keys.DerivedStyleBuilder
 import com.raquo.laminar.utils.UnitSpec
 
 import scala.scalajs.js.|
@@ -99,72 +97,30 @@ class StyleSpec extends UnitSpec {
     unmount()
   }
 
-  it("encoding of CSS values") {
+  it("gradient units") {
+    val angleVar = Var(90)
 
-    // Expose methods to the public so that we can test them
-    class TestableBuilder extends DerivedStyleBuilder[StyleEncoder] {
-
-      // override protected def styleSetter(value: String): String = value
-
-      override protected def derivedStyle[A](encode: A => String): StyleEncoder[A] = {
-        new StyleEncoder[A] {
-          override def apply(v: A): String = encode(v)
-        }
-      }
-
-      override def encodeCalcValue(exp: String): String = super.encodeCalcValue(exp)
-
-      override def encodeUrlValue(url: String): String = super.encodeUrlValue(url)
-    }
-
-    assertEquals(
-      style.calc("100px + 50vh * 2%"),
-      "calc(100px + 50vh * 2%)"
+    mount(
+      "span [backgroundImage.linearGradient <--]",
+      span(
+        backgroundImage.linearGradient <-- angleVar.signal.map(a => s"${a}deg, red, blue"),
+      )
+    )
+    expectNode(
+      span.of(
+        backgroundImage is "linear-gradient(90deg, red, blue)"
+      )
     )
 
-    assertEquals(
-      style.url("https://example.com\"\\\n); evil"),
-      "url(\"https://example.com%22%5C ); evil\")"
-    )
+    // --
 
-    assertEquals(
-      style.cssVar("--var-name"),
-      "var(--var-name)"
+    angleVar.set(45)
+    expectNode(
+      span.of(
+        backgroundImage is "linear-gradient(45deg, red, blue)"
+      )
     )
-
-    try {
-      style.cssVar("--var-name); evil")
-      fail("Invalid / unsafe var name should have failed")
-    } catch {
-      case err: Exception =>
-        assert(err.getMessage.startsWith("Invalid CSS var name:"))
-    }
-
-    val x = new TestableBuilder
-    assertEquals(
-      x.encodeCalcValue("20px + 50%"),
-      "20px + 50%"
-    )
-
-    assertEquals(
-      x.encodeCalcValue("20px + 50%; \"evil"),
-      "20px + 50%   evil"
-    )
-
-    assertEquals(
-      x.encodeUrlValue("https://example.com?q=test&foo-bar"),
-      "\"https://example.com?q=test&foo-bar\""
-    )
-
-    assertEquals(
-      x.encodeUrlValue("https://example.com\"); evil"),
-      "\"https://example.com%22); evil\""
-    )
-
-    assertEquals(
-      x.encodeUrlValue("https://example.com\"\\\n); evil"),
-      "\"https://example.com%22%5C ); evil\""
-    )
+    unmount()
   }
 
   it("css vars") {

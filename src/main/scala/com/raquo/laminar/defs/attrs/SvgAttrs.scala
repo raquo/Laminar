@@ -48,7 +48,7 @@ trait SvgAttrs {
   /**
     * This attribute controls whether or not the animation is cumulative.
     * It is frequently useful for repeated animations to build upon the previous results,
-    * accumulating with each iteration. This attribute said to the animation if the value is added to
+    * accumulating with each iteration. This attribute tells the animation whether the value is added to
     * the previous animated attribute's value on each iteration.
     *
     * Value 	none | sum
@@ -62,7 +62,7 @@ trait SvgAttrs {
     * This attribute controls whether or not the animation is additive.
     * It is frequently useful to define animation as an offset or delta
     * to an attribute's value, rather than as absolute values. This
-    * attribute said to the animation if their values are added to the
+    * attribute tells the animation whether its values are added to the
     * original animated attribute's value.
     *
     * Value 	replace | sum
@@ -92,7 +92,7 @@ trait SvgAttrs {
 
 
   /**
-    * This attribute defines the maximum unaccented depth of the font
+    * This attribute defines the maximum unaccented height of the font
     * within the font coordinate system. If the attribute is not specified,
     * the effect is as if the attribute were set to the vert-origin-y value
     * for the corresponding font.
@@ -141,7 +141,7 @@ trait SvgAttrs {
 
   /**
     * The baseFrequency attribute represent The base frequencies parameter
-    * for the noise function of the `<feturbulence>` primitive. If two `<number>`s
+    * for the noise function of the `<feTurbulence>` primitive. If two `<number>`s
     * are provided, the first number represents a base frequency in the X
     * direction and the second value represents a base frequency in the Y direction.
     * If one number is provided, then that value is used for both X and Y.
@@ -163,7 +163,7 @@ trait SvgAttrs {
     * As a presentation attribute, it also can be used as a property directly
     * inside a CSS stylesheet, see css baseline-shift for further information.
     *
-    * Value 	auto | baseline | sup | sub | <percentage> | <length> | inherit
+    * Value 	auto | baseline | sup | sub | `<percentage>` | `<length>` | inherit
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/baseline-shift baseline-shift @ MDN]]
     */
@@ -227,7 +227,7 @@ trait SvgAttrs {
 
 
   /**
-    * The clip-path attribute bind the element is applied to with a given `<clipPath>` element
+    * The clip-path attribute binds the element it is applied to with a given `<clipPath>` element.
     * As a presentation attribute, it also can be used as a property directly inside a CSS stylesheet
     *
     * Value 	`<FuncIRI> | none | inherit`
@@ -239,11 +239,11 @@ trait SvgAttrs {
 
   /**
     * The clipPathUnits attribute defines the coordinate system for the contents
-    * of the `<clipPath>` element. the clipPathUnits attribute is not specified,
+    * of the `<clipPath>` element. If the clipPathUnits attribute is not specified,
     * then the effect is as if a value of userSpaceOnUse were specified.
     * Note that values defined as a percentage inside the content of the `<clipPath>`
     * are not affected by this attribute. It means that even if you set the value of
-    * maskContentUnits to objectBoundingBox, percentage values will be calculated as
+    * clipPathUnits to objectBoundingBox, percentage values will be calculated as
     * if the value of the attribute were userSpaceOnUse.
     *
     * Value 	userSpaceOnUse | objectBoundingBox
@@ -375,8 +375,8 @@ trait SvgAttrs {
 
   /**
     * The cursor attribute specifies the mouse cursor displayed when the mouse pointer
-    * is over an element.This attribute behave exactly like the css cursor property except
-    * that if the browser suport the `<cursor>` element, it should allow to use it with the
+    * is over an element. This attribute behaves exactly like the css cursor property except
+    * that if the browser supports the `<cursor>` element, it should allow to use it with the
     * `<funciri>` notation. As a presentation attribute, it also can be used as a property
     * directly inside a CSS stylesheet, see css cursor for further information.
     *
@@ -408,8 +408,8 @@ trait SvgAttrs {
   /**
     * For the `<circle>` and the `<ellipse>` element, this attribute define the y-axis coordinate
     * of the center of the element. If the attribute is not specified, the effect is as if a
-    * value of "0" were specified.For the `<radialGradient>` element, this attribute define
-    * the x-axis coordinate of the largest (i.e., outermost) circle for the radial gradient.
+    * value of "0" were specified. For the `<radialGradient>` element, this attribute defines
+    * the y-axis coordinate of the largest (i.e., outermost) circle for the radial gradient.
     * The gradient will be drawn such that the 100% gradient stop is mapped to the perimeter
     * of this largest (i.e., outermost) circle. If the attribute is not specified, the effect
     * is as if a value of 50% were specified
@@ -585,7 +585,7 @@ trait SvgAttrs {
     * The fill attribute is a presentation attribute defining the color used to paint the element's interior.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: <color> | <FuncIRI> | none | currentColor
+    * Value: `<color>` | `<FuncIRI>` | none | currentColor
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/fill fill @ MDN]]
     */
@@ -597,7 +597,7 @@ trait SvgAttrs {
     * server (color, gradient, pattern, etc.) applied to the fill of a shape.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: [0-1] | <percentage>
+    * Value: [0-1] | `<percentage>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/fill-opacity fill-opacity @ MDN]]
     */
@@ -618,10 +618,10 @@ trait SvgAttrs {
 
   /**
     * The filter attribute defines the filter effects to apply to the element.
-    * It contains a reference to a <filter> element which defines the filter to use.
+    * It contains a reference to a `<filter>` element which defines the filter to use.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: none | <FuncIRI>
+    * Value: none | `<FuncIRI>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/filter filter @ MDN]]
     */
@@ -633,7 +633,7 @@ trait SvgAttrs {
     * for a filter primitive. It takes the form of two numbers separated by whitespace.
     * Note: This attribute is deprecated and may be removed in future SVG versions.
     *
-    * Value: <number-optional-number>
+    * Value: `<number-optional-number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/filterRes filterRes @ MDN]]
     */
@@ -654,9 +654,9 @@ trait SvgAttrs {
   /**
     * The flood-color attribute indicates what color to use to flood the current filter primitive.
     * The keyword currentColor and ICC colors can be specified in the same manner as within a
-    * <paint> specification for the fill and stroke attributes.
+    * `<paint>` specification for the fill and stroke attributes.
     *
-    * Value: currentColor | <color> | <icccolor>
+    * Value: currentColor | `<color>` | `<icccolor>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/flood-color flood-color @ MDN]]
     */
@@ -668,7 +668,7 @@ trait SvgAttrs {
     * primitive subregion. If a value is outside the range 0.0 to 1.0, it is clamped to the nearest
     * valid value.
     *
-    * Value: <alpha-value>
+    * Value: `<alpha-value>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/flood-opacity flood-opacity @ MDN]]
     */
@@ -680,7 +680,7 @@ trait SvgAttrs {
     * It works identically to the CSS font-family property.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: [[<family-name> | <generic-family>],]* [<family-name> | <generic-family>]
+    * Value: `[[<family-name> | <generic-family>],]* [<family-name> | <generic-family>]`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/font-family font-family @ MDN]]
     */
@@ -692,7 +692,7 @@ trait SvgAttrs {
     * multiple lines of text are set solid in a multiline layout environment.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: <absolute-size> | <relative-size> | <length> | <percentage>
+    * Value: `<absolute-size>` | `<relative-size>` | `<length>` | `<percentage>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/font-size font-size @ MDN]]
     */
@@ -704,7 +704,7 @@ trait SvgAttrs {
     * preserve the x-height of the first choice font in a substitute font.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: none | <number>
+    * Value: none | `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/font-size-adjust font-size-adjust @ MDN]]
     */
@@ -752,7 +752,7 @@ trait SvgAttrs {
     * animation. When used with the to attribute, the animation will change the modified attribute
     * from the from value to the to value.
     *
-    * Value: <value>
+    * Value: `<value>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/from from @ MDN]]
     */
@@ -764,7 +764,7 @@ trait SvgAttrs {
     * from the gradient coordinate system onto the target coordinate system.
     * This allows for things such as skewing the gradient or rotating it.
     *
-    * Value: <transform-list>
+    * Value: `<transform-list>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/gradientTransform gradientTransform @ MDN]]
     */
@@ -786,7 +786,7 @@ trait SvgAttrs {
     * The height attribute defines the vertical length of an element in the user coordinate system.
     * For SVG elements, it determines the height of the viewport or viewBox.
     *
-    * Value: <length> | <percentage> | auto
+    * Value: `<length>` | `<percentage>` | auto
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/height height @ MDN]]
     */
@@ -798,7 +798,7 @@ trait SvgAttrs {
     * link depends on the context of each element using it.
     * Note: SVG 2 removed the xlink:href attribute in favor of simply href.
     *
-    * Value: <URL>
+    * Value: `<URL>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/href href @ MDN]]
     */
@@ -806,15 +806,15 @@ trait SvgAttrs {
 
 
   /**
-    * The imageRendering attribute provides a hint to the browser about how to make speed vs. quality
+    * The image-rendering attribute provides a hint to the browser about how to make speed vs. quality
     * tradeoffs as it performs image processing.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
     * Value: auto | optimizeSpeed | optimizeQuality
     *
-    * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/imageRendering imageRendering @ MDN]]
+    * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/image-rendering image-rendering @ MDN]]
     */
-  lazy val imageRendering: SvgAttr[String] = stringSvgAttr("imageRendering")
+  lazy val imageRendering: SvgAttr[String] = stringSvgAttr("image-rendering")
 
 
   /**
@@ -823,7 +823,7 @@ trait SvgAttrs {
     * or one of the standard filter input keywords.
     *
     * Value: SourceGraphic | SourceAlpha | BackgroundImage | BackgroundAlpha | FillPaint |
-    * StrokePaint | <filter-primitive-reference>
+    * StrokePaint | `<filter-primitive-reference>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/in in @ MDN]]
     */
@@ -833,11 +833,11 @@ trait SvgAttrs {
   /**
     * The in2 attribute identifies the second input for the given filter primitive. It works exactly
     * like the in attribute.
-    * This attribute is only valid for the feBlend, feComposite, feDisplacementMap, and feMorphology
+    * This attribute is only valid for the feBlend, feComposite, and feDisplacementMap
     * filter primitives.
     *
     * Value: SourceGraphic | SourceAlpha | BackgroundImage | BackgroundAlpha | FillPaint |
-    * StrokePaint | <filter-primitive-reference>
+    * StrokePaint | `<filter-primitive-reference>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/in2 in2 @ MDN]]
     */
@@ -846,10 +846,10 @@ trait SvgAttrs {
 
   /**
     * The k1 attribute defines one of the values to be used within the arithmetic operation of the
-    * <feComposite> filter primitive.
+    * `<feComposite>` filter primitive.
     * If this attribute is not set, the effect is as if a value of 0 were used.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/k1 k1 @ MDN]]
     */
@@ -858,10 +858,10 @@ trait SvgAttrs {
 
   /**
     * The k2 attribute defines one of the values to be used within the arithmetic operation of the
-    * <feComposite> filter primitive.
+    * `<feComposite>` filter primitive.
     * If this attribute is not set, the effect is as if a value of 0 were used.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/k2 k2 @ MDN]]
     */
@@ -870,10 +870,10 @@ trait SvgAttrs {
 
   /**
     * The k3 attribute defines one of the values to be used within the arithmetic operation of the
-    * <feComposite> filter primitive.
+    * `<feComposite>` filter primitive.
     * If this attribute is not set, the effect is as if a value of 0 were used.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/k3 k3 @ MDN]]
     */
@@ -882,10 +882,10 @@ trait SvgAttrs {
 
   /**
     * The k4 attribute defines one of the values to be used within the arithmetic operation of the
-    * <feComposite> filter primitive.
+    * `<feComposite>` filter primitive.
     * If this attribute is not set, the effect is as if a value of 0 were used.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/k4 k4 @ MDN]]
     */
@@ -894,10 +894,10 @@ trait SvgAttrs {
 
   /**
     * The kernelMatrix attribute defines the list of numbers that make up the kernel matrix for the
-    * <feConvolveMatrix> element.
+    * `<feConvolveMatrix>` element.
     * The number of entries in the list must equal to orderX times orderY.
     *
-    * Value: <list-of-numbers>
+    * Value: `<list-of-numbers>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/kernelMatrix kernelMatrix @ MDN]]
     */
@@ -906,11 +906,12 @@ trait SvgAttrs {
 
   /**
     * The kernelUnitLength attribute has two meanings based on the context it's used in.
-    * For lighting filter primitives, it represents the x and y coordinates for the distance from the
-    * source to the surface. For feConvolveMatrix, it defines the intended distance in current filter
-    * units between successive columns and rows in the kernelMatrix.
+    * For lighting filter primitives, it defines the intended distance in current filter units
+    * for dx and dy in the surface normal calculation formulas. For feConvolveMatrix, it defines
+    * the intended distance in current filter units between successive columns and rows in the
+    * kernelMatrix.
     *
-    * Value: <number-optional-number>
+    * Value: `<number-optional-number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/kernelUnitLength kernelUnitLength @ MDN]]
     */
@@ -922,7 +923,7 @@ trait SvgAttrs {
     * kerning tables in the font or not.
     * Note: This attribute is deprecated and may be removed in future SVG versions.
     *
-    * Value: auto | <length>
+    * Value: auto | `<length>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/kerning kerning @ MDN]]
     */
@@ -934,7 +935,7 @@ trait SvgAttrs {
     * defining a cubic Bézier function that controls interval pacing.
     * This attribute is ignored unless the calcMode attribute is set to spline.
     *
-    * Value: <list-of-control-points>
+    * Value: `<list-of-control-points>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/keySplines keySplines @ MDN]]
     */
@@ -946,7 +947,7 @@ trait SvgAttrs {
     * Each time in the list corresponds to a value in the values attribute list, and defines when
     * the value is used in the animation.
     *
-    * Value: <list-of-times>
+    * Value: `<list-of-times>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/keyTimes keyTimes @ MDN]]
     */
@@ -958,7 +959,7 @@ trait SvgAttrs {
     * from the kerning attribute.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: normal | <length>
+    * Value: normal | `<length>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/letter-spacing letter-spacing @ MDN]]
     */
@@ -967,10 +968,10 @@ trait SvgAttrs {
 
   /**
     * The lighting-color attribute defines the color of the light source for filter primitives
-    * <feDiffuseLighting> and <feSpecularLighting>.
+    * `<feDiffuseLighting>` and `<feSpecularLighting>`.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: currentColor | <color> | <icccolor>
+    * Value: currentColor | `<color>` | `<icccolor>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/lighting-color lighting-color @ MDN]]
     */
@@ -982,7 +983,7 @@ trait SvgAttrs {
     * (i.e., the axis between the light source and the point to which it is pointing at) and the
     * spot light cone. If no value is specified, then the effect is as if a value of 90 were specified.
     *
-    * Value: <angle>
+    * Value: `<angle>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/limitingConeAngle limitingConeAngle @ MDN]]
     */
@@ -990,10 +991,11 @@ trait SvgAttrs {
 
 
   /**
-    * The local attribute defines one side of a coordinate transformation to be applied to an element.
-    * It's used along with the 'from' attribute, which defines the other side of the transformation.
+    * The local attribute specifies the unique ID of a locally stored color profile
+    * for a color-profile element.
+    * Note: This attribute is deprecated, along with the color-profile element.
     *
-    * Value: <string>
+    * Value: `<string>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/local local @ MDN]]
     */
@@ -1005,7 +1007,7 @@ trait SvgAttrs {
     * vertex of the given shape.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: none | <FuncIRI>
+    * Value: none | `<FuncIRI>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/marker-end marker-end @ MDN]]
     */
@@ -1017,7 +1019,7 @@ trait SvgAttrs {
     * other than the first and last vertex of the given shape.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: none | <FuncIRI>
+    * Value: none | `<FuncIRI>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/marker-mid marker-mid @ MDN]]
     */
@@ -1029,7 +1031,7 @@ trait SvgAttrs {
     * vertex of the given shape.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: none | <FuncIRI>
+    * Value: none | `<FuncIRI>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/marker-start marker-start @ MDN]]
     */
@@ -1040,7 +1042,7 @@ trait SvgAttrs {
     * The markerHeight attribute represents the height of the viewport into which the marker is to be
     * fitted when it is rendered according to the viewBox and preserveAspectRatio attributes.
     *
-    * Value: <length>
+    * Value: `<length>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/markerHeight markerHeight @ MDN]]
     */
@@ -1049,7 +1051,7 @@ trait SvgAttrs {
 
   /**
     * The markerUnits attribute defines the coordinate system for the markerWidth and markerHeight
-    * attributes and the contents of the <marker>.
+    * attributes and the contents of the `<marker>`.
     * If not specified, the effect is as if a value of strokeWidth were specified.
     *
     * Value: userSpaceOnUse | strokeWidth
@@ -1063,7 +1065,7 @@ trait SvgAttrs {
     * The markerWidth attribute represents the width of the viewport into which the marker is to be
     * fitted when it is rendered according to the viewBox and preserveAspectRatio attributes.
     *
-    * Value: <length>
+    * Value: `<length>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/markerWidth markerWidth @ MDN]]
     */
@@ -1072,7 +1074,7 @@ trait SvgAttrs {
 
   /**
     * The maskContentUnits attribute indicates which coordinate system to use for the contents of the
-    * <mask> element.
+    * `<mask>` element.
     * If not specified, the effect is as if a value of userSpaceOnUse were specified.
     *
     * Value: userSpaceOnUse | objectBoundingBox
@@ -1084,7 +1086,7 @@ trait SvgAttrs {
 
   /**
     * The maskUnits attribute indicates which coordinate system to use for the attributes x, y, width
-    * and height on the <mask> element.
+    * and height on the `<mask>` element.
     * If not specified, the effect is as if a value of objectBoundingBox were specified.
     *
     * Value: userSpaceOnUse | objectBoundingBox
@@ -1095,11 +1097,11 @@ trait SvgAttrs {
 
 
   /**
-    * The mask attribute is a presentation attribute mainly used to bind a given <mask> element with
+    * The mask attribute is a presentation attribute mainly used to bind a given `<mask>` element with
     * the element the attribute belongs to.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: none | <FuncIRI>
+    * Value: none | `<FuncIRI>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/mask mask @ MDN]]
     */
@@ -1107,31 +1109,29 @@ trait SvgAttrs {
 
 
   /**
-    * The max attribute defines the maximum value of the range input. It must be greater than or equal
-    * to the value of the min attribute.
-    * If the value is less than the minimum value, the minimum value is used instead.
+    * The max attribute specifies the maximum value of the active animation duration.
+    * If not specified, the active duration is not constrained.
     *
-    * Value: <number>
+    * Value: `<clock-value>`
     *
-    * [[https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/max max @ MDN]]
+    * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/max max @ MDN]]
     */
   lazy val maxAttr: SvgAttr[String] = stringSvgAttr("max")
 
 
   /**
-    * The min attribute defines the minimum value of the range input. It must be less than or equal
-    * to the value of the max attribute.
-    * If the value is greater than the maximum value, the maximum value is used instead.
+    * The min attribute specifies the minimum value of the active animation duration.
+    * If not specified, the effect is as if a value of 0 were specified.
     *
-    * Value: <number>
+    * Value: `<clock-value>`
     *
-    * [[https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/min min @ MDN]]
+    * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/min min @ MDN]]
     */
   lazy val minAttr: SvgAttr[String] = stringSvgAttr("min")
 
 
   /**
-    * The mode attribute defines the blending mode on the <feBlend> filter primitive.
+    * The mode attribute defines the blending mode on the `<feBlend>` filter primitive.
     *
     * Value: normal | multiply | screen | darken | lighten
     *
@@ -1142,10 +1142,10 @@ trait SvgAttrs {
 
   /**
     * The numOctaves attribute defines the number of octaves for the noise function of the
-    * <feTurbulence> primitive.
+    * `<feTurbulence>` primitive.
     * If not specified, the effect is as if a value of 1 were specified.
     *
-    * Value: <integer>
+    * Value: `<integer>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/numOctaves numOctaves @ MDN]]
     */
@@ -1153,12 +1153,12 @@ trait SvgAttrs {
 
 
   /**
-    * The offset attribute either defines the distance of an <stop> element from the start of the
-    * gradient, or defines the displacement value for a <feOffset> element.
-    * For <stop> elements, it's a percentage or a number between 0 and 1.
-    * For <feOffset>, it represents the displacement in the x or y direction.
+    * The offset attribute either defines where a `<stop>` element is placed along the gradient
+    * vector, or defines the offset of the gamma transfer function of a `<feFuncR>`, `<feFuncG>`,
+    * `<feFuncB>` or `<feFuncA>` element.
+    * For `<stop>` elements, it's a percentage or a number between 0 and 1.
     *
-    * Value: <number> | <percentage>
+    * Value: `<number>` | `<percentage>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/offset offset @ MDN]]
     */
@@ -1180,7 +1180,7 @@ trait SvgAttrs {
     * It's a multiplier on the alpha channel and can take a value between 0 and 1 (or a percentage).
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: [0-1] | <percentage>
+    * Value: [0-1] | `<percentage>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/opacity opacity @ MDN]]
     */
@@ -1201,11 +1201,11 @@ trait SvgAttrs {
 
 
   /**
-    * The order attribute indicates the size of the matrix to be used by the <feConvolveMatrix> element.
+    * The order attribute indicates the size of the matrix to be used by the `<feConvolveMatrix>` element.
     * It contains two numbers separated by whitespace which define the number of columns and rows
     * in the matrix.
     *
-    * Value: <number-pair>
+    * Value: `<number-pair>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/order order @ MDN]]
     */
@@ -1241,7 +1241,7 @@ trait SvgAttrs {
     * This value is used to calibrate the browser's distance calculations with those of the author,
     * particularly useful for text on a path or motion animations.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/pathLength pathLength @ MDN]]
     */
@@ -1249,7 +1249,7 @@ trait SvgAttrs {
 
 
   /**
-    * The patternContentUnits attribute defines the coordinate system for the contents of the <pattern>.
+    * The patternContentUnits attribute defines the coordinate system for the contents of the `<pattern>`.
     * If not specified, the effect is as if a value of userSpaceOnUse were specified.
     *
     * Value: userSpaceOnUse | objectBoundingBox
@@ -1264,7 +1264,7 @@ trait SvgAttrs {
     * from the pattern coordinate system onto the target coordinate system.
     * This allows for effects like rotating or skewing the pattern tiles.
     *
-    * Value: <transform-list>
+    * Value: `<transform-list>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/patternTransform patternTransform @ MDN]]
     */
@@ -1295,10 +1295,10 @@ trait SvgAttrs {
 
 
   /**
-    * The points attribute defines a list of points required to draw a <polyline> or <polygon> element.
+    * The points attribute defines a list of points required to draw a `<polyline>` or `<polygon>` element.
     * Each point is defined by a pair of X and Y coordinates in the user coordinate system.
     *
-    * Value: <list-of-points>
+    * Value: `<list-of-points>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/points points @ MDN]]
     */
@@ -1307,10 +1307,10 @@ trait SvgAttrs {
 
   /**
     * The pointsAtX attribute represents the X location in the coordinate system established by the
-    * primitiveUnits attribute on the <filter> element of the point at which the light source is
+    * primitiveUnits attribute on the `<filter>` element of the point at which the light source is
     * pointing.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/pointsAtX pointsAtX @ MDN]]
     */
@@ -1319,10 +1319,10 @@ trait SvgAttrs {
 
   /**
     * The pointsAtY attribute represents the Y location in the coordinate system established by the
-    * primitiveUnits attribute on the <filter> element of the point at which the light source is
+    * primitiveUnits attribute on the `<filter>` element of the point at which the light source is
     * pointing.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/pointsAtY pointsAtY @ MDN]]
     */
@@ -1331,10 +1331,10 @@ trait SvgAttrs {
 
   /**
     * The pointsAtZ attribute represents the Z location in the coordinate system established by the
-    * primitiveUnits attribute on the <filter> element of the point at which the light source is
+    * primitiveUnits attribute on the `<filter>` element of the point at which the light source is
     * pointing.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/pointsAtZ pointsAtZ @ MDN]]
     */
@@ -1342,7 +1342,7 @@ trait SvgAttrs {
 
 
   /**
-    * The preserveAlpha attribute indicates how a <feConvolveMatrix> element handles alpha transparency.
+    * The preserveAlpha attribute indicates how a `<feConvolveMatrix>` element handles alpha transparency.
     * If set to false, the convolution matrix is applied to the alpha channel in the same way as the
     * RGB color channels. If set to true, the alpha channel is kept unchanged.
     *
@@ -1382,7 +1382,7 @@ trait SvgAttrs {
     * The r attribute defines the radius of a circle. If the attribute is not specified, the effect
     * is as if a value of 0 were specified.
     *
-    * Value: <length> | <percentage>
+    * Value: `<length>` | `<percentage>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/r r @ MDN]]
     */
@@ -1391,11 +1391,11 @@ trait SvgAttrs {
 
   /**
     * The radius attribute represents the radius (or radii) for the operation on a given
-    * <feMorphology> filter primitive. If two numbers are provided, the first represents the
+    * `<feMorphology>` filter primitive. If two numbers are provided, the first represents the
     * x-radius and the second the y-radius. If one number is provided, then that value is used
     * for both x and y.
     *
-    * Value: <number-optional-number>
+    * Value: `<number-optional-number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/radius radius @ MDN]]
     */
@@ -1414,7 +1414,7 @@ trait SvgAttrs {
 
 
   /**
-    * The refY attribute is used alongside the refY attribute to provide coordinates for the location on the
+    * The refY attribute is used alongside the refX attribute to provide coordinates for the location on the
     * marker where it will be joined to its markable element. Coordinates are relative to the marker's
     * coordinate system (after application of the ‘viewBox’ and ‘preserveAspectRatio’ attributes), and not
     * the markable element it is placed on.
@@ -1429,7 +1429,7 @@ trait SvgAttrs {
     * It can be a simple count or the keyword 'indefinite', which specifies that the animation
     * will repeat indefinitely.
     *
-    * Value: <number> | indefinite
+    * Value: `<number>` | indefinite
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/repeatCount repeatCount @ MDN]]
     */
@@ -1441,7 +1441,7 @@ trait SvgAttrs {
     * It can be a time value or the keyword 'indefinite', which specifies that the animation
     * will repeat indefinitely.
     *
-    * Value: <clock-value> | indefinite
+    * Value: `<clock-value>` | indefinite
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/repeatDur repeatDur @ MDN]]
     */
@@ -1453,7 +1453,7 @@ trait SvgAttrs {
     * rendered if all features are supported by the browser.
     * Note: This attribute is deprecated and may be removed in future SVG versions.
     *
-    * Value: <list-of-features>
+    * Value: `<list-of-features>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/requiredFeatures requiredFeatures @ MDN]]
     */
@@ -1474,9 +1474,9 @@ trait SvgAttrs {
   /**
     * The result attribute defines the assigned name for this filter primitive. If supplied, then
     * graphics that result from processing this filter primitive can be referenced by an in attribute
-    * on a subsequent filter primitive within the same <filter> element.
+    * on a subsequent filter primitive within the same `<filter>` element.
     *
-    * Value: <filter-primitive-reference>
+    * Value: `<filter-primitive-reference>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/result result @ MDN]]
     */
@@ -1485,11 +1485,11 @@ trait SvgAttrs {
 
   /**
     * The rx attribute defines the x-radius of a rounded corner for the element.
-    * For <rect> elements, this is used for rounded corners. For <ellipse> elements, this defines
+    * For `<rect>` elements, this is used for rounded corners. For `<ellipse>` elements, this defines
     * the x-radius of the ellipse. If the attribute is not specified, the effect is as if a value
     * of 0 were specified.
     *
-    * Value: <length> | <percentage> | auto
+    * Value: `<length>` | `<percentage>` | auto
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/rx rx @ MDN]]
     */
@@ -1498,11 +1498,11 @@ trait SvgAttrs {
 
   /**
     * The ry attribute defines the y-radius of a rounded corner for the element.
-    * For <rect> elements, this is used for rounded corners. For <ellipse> elements, this defines
+    * For `<rect>` elements, this is used for rounded corners. For `<ellipse>` elements, this defines
     * the y-radius of the ellipse. If the attribute is not specified, the effect is as if a value
     * of 0 were specified.
     *
-    * Value: <length> | <percentage> | auto
+    * Value: `<length>` | `<percentage>` | auto
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/ry ry @ MDN]]
     */
@@ -1510,11 +1510,11 @@ trait SvgAttrs {
 
 
   /**
-    * The scale attribute defines the displacement scale factor to be used on a <feDisplacementMap>
+    * The scale attribute defines the displacement scale factor to be used on a `<feDisplacementMap>`
     * filter primitive. The amount is expressed in the coordinate system established by the
-    * primitiveUnits attribute on the <filter> element.
+    * primitiveUnits attribute on the `<filter>` element.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/scale scale @ MDN]]
     */
@@ -1523,10 +1523,10 @@ trait SvgAttrs {
 
   /**
     * The seed attribute represents the starting number for the pseudo random number generator of the
-    * <feTurbulence> primitive. If the attribute is not specified, the effect is as if a value of 0
+    * `<feTurbulence>` primitive. If the attribute is not specified, the effect is as if a value of 0
     * were specified.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/seed seed @ MDN]]
     */
@@ -1550,7 +1550,7 @@ trait SvgAttrs {
     * It represents the ks value in the Phong lighting model. The bigger the value, the more
     * light is reflected. If not specified, the effect is as if a value of 1 were specified.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/specularConstant specularConstant @ MDN]]
     */
@@ -1562,7 +1562,7 @@ trait SvgAttrs {
     * the more focused the light source becomes. It represents the shininess of the surface and
     * corresponds to the n value in the Phong lighting model.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/specularExponent specularExponent @ MDN]]
     */
@@ -1583,10 +1583,10 @@ trait SvgAttrs {
 
   /**
     * The stdDeviation attribute defines the standard deviation for the blur operation in a Gaussian
-    * blur filter. If two <number>s are provided, the first number represents the standard deviation
+    * blur filter. If two `<number>`s are provided, the first number represents the standard deviation
     * along the x-axis. The second value represents the standard deviation along the y-axis.
     *
-    * Value: <number-optional-number>
+    * Value: `<number-optional-number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stdDeviation stdDeviation @ MDN]]
     */
@@ -1608,7 +1608,7 @@ trait SvgAttrs {
     * The stop-color attribute indicates what color to use at a gradient stop.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: currentColor | <color> | <icccolor>
+    * Value: currentColor | `<color>` | `<icccolor>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stop-color stop-color @ MDN]]
     */
@@ -1619,7 +1619,7 @@ trait SvgAttrs {
     * The stop-opacity attribute defines the opacity of a given color gradient stop.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: <opacity-value>
+    * Value: `<opacity-value>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stop-opacity stop-opacity @ MDN]]
     */
@@ -1630,7 +1630,7 @@ trait SvgAttrs {
     * The stroke attribute defines the color of the outline on a given graphical element.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: <paint>
+    * Value: `<paint>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke stroke @ MDN]]
     */
@@ -1639,10 +1639,10 @@ trait SvgAttrs {
 
   /**
     * The stroke-dasharray attribute defines the pattern of dashes and gaps used to paint the outline
-    * of the shape. It's a list of comma and/or white space separated <length>s and <percentage>s.
+    * of the shape. It's a list of comma and/or white space separated `<length>`s and `<percentage>`s.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: none | <dasharray>
+    * Value: none | `<dasharray>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-dasharray stroke-dasharray @ MDN]]
     */
@@ -1653,7 +1653,7 @@ trait SvgAttrs {
     * The stroke-dashoffset attribute specifies the distance into the dash pattern to start the dash.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: <percentage> | <length>
+    * Value: `<percentage>` | `<length>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-dashoffset stroke-dashoffset @ MDN]]
     */
@@ -1689,7 +1689,7 @@ trait SvgAttrs {
     * stroke-width when two line segments meet at a sharp angle and miter joins have been specified.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-miterlimit stroke-miterlimit @ MDN]]
     */
@@ -1701,7 +1701,7 @@ trait SvgAttrs {
     * Its value ranges from 0 to 1 or as a percentage.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: [0-1] | <percentage>
+    * Value: [0-1] | `<percentage>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-opacity stroke-opacity @ MDN]]
     */
@@ -1712,7 +1712,7 @@ trait SvgAttrs {
     * The stroke-width attribute specifies the width of the outline on the current object.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: <length> | <percentage>
+    * Value: `<length>` | `<percentage>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-width stroke-width @ MDN]]
     */
@@ -1723,7 +1723,7 @@ trait SvgAttrs {
     * The style attribute allows to style an element using CSS declarations. It functions identically
     * to the style attribute in HTML.
     *
-    * Value: <style>
+    * Value: `<style>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/style style @ MDN]]
     */
@@ -1734,7 +1734,7 @@ trait SvgAttrs {
     * The surfaceScale attribute represents the height of the surface for a light filter primitive.
     * If the attribute is not specified, then the effect is as if a value of 1 were specified.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/surfaceScale surfaceScale @ MDN]]
     */
@@ -1742,10 +1742,10 @@ trait SvgAttrs {
 
 
   /**
-    * The target attribute specifies where to open the link referenced by the <a> element.
+    * The target attribute specifies where to open the link referenced by the `<a>` element.
     * It's similar to the target attribute in HTML.
     *
-    * Value: _self | _parent | _top | _blank | <name>
+    * Value: _self | _parent | _top | _blank | `<name>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/target target @ MDN]]
     */
@@ -1757,7 +1757,7 @@ trait SvgAttrs {
     * to a given target pixel in the input image. The leftmost column of the matrix is column number
     * zero. The value must be such that: 0 <= targetX < orderX.
     *
-    * Value: <integer>
+    * Value: `<integer>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/targetX targetX @ MDN]]
     */
@@ -1769,7 +1769,7 @@ trait SvgAttrs {
     * to a given target pixel in the input image. The topmost row of the matrix is row number zero.
     * The value must be such that: 0 <= targetY < orderY.
     *
-    * Value: <integer>
+    * Value: `<integer>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/targetY targetY @ MDN]]
     */
@@ -1817,7 +1817,7 @@ trait SvgAttrs {
     * animation. The value of the attribute will change between the from attribute value and this
     * value.
     *
-    * Value: <value>
+    * Value: `<value>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/to to @ MDN]]
     */
@@ -1828,7 +1828,7 @@ trait SvgAttrs {
     * The transform attribute defines a list of transform definitions that are applied to an element
     * and the element's children. Transforms include rotate, scale, translate, skewX, skewY, and matrix.
     *
-    * Value: <transform-list>
+    * Value: `<transform-list>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/transform transform @ MDN]]
     */
@@ -1837,8 +1837,8 @@ trait SvgAttrs {
 
   /**
     * The type attribute specifies the type of animation or filter. The meaning and allowed values
-    * depend on the element it's used on. For <animateTransform>, it defines the type of transformation.
-    * For <feColorMatrix>, it defines the type of matrix operation.
+    * depend on the element it's used on. For `<animateTransform>`, it defines the type of transformation.
+    * For `<feColorMatrix>`, it defines the type of matrix operation.
     *
     * Value: varies by element
     *
@@ -1857,10 +1857,10 @@ trait SvgAttrs {
 
   /**
     * The values attribute has different meanings depending on the context where it's used.
-    * For animation elements, it defines a list of values to animate through. For <feColorMatrix>,
+    * For animation elements, it defines a list of values to animate through. For `<feColorMatrix>`,
     * it defines a list of values for the color transformation matrix.
     *
-    * Value: <list-of-values>
+    * Value: `<list-of-values>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/values values @ MDN]]
     */
@@ -1872,7 +1872,7 @@ trait SvgAttrs {
     * It's specified as four numbers: min-x, min-y, width and height, separated by whitespace
     * and/or a comma.
     *
-    * Value: <min-x> <min-y> <width> <height>
+    * Value: `<min-x>` `<min-y>` `<width>` `<height>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/viewBox viewBox @ MDN]]
     */
@@ -1895,7 +1895,7 @@ trait SvgAttrs {
     * The width attribute defines the horizontal length of an element in the user coordinate system.
     * For SVG elements, it determines the width of the viewport or viewBox.
     *
-    * Value: <length> | <percentage> | auto
+    * Value: `<length>` | `<percentage>` | auto
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/width width @ MDN]]
     */
@@ -1906,7 +1906,7 @@ trait SvgAttrs {
     * The word-spacing attribute specifies spacing behavior between words.
     * As a presentation attribute, it can also be used as a property directly inside a CSS stylesheet.
     *
-    * Value: normal | <length>
+    * Value: normal | `<length>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/word-spacing word-spacing @ MDN]]
     */
@@ -1929,7 +1929,7 @@ trait SvgAttrs {
     * The x attribute defines an x-axis coordinate in the user coordinate system.
     * The exact effect of this coordinate depends on the element it's used on.
     *
-    * Value: <coordinate>
+    * Value: `<coordinate>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/x x @ MDN]]
     */
@@ -1938,10 +1938,10 @@ trait SvgAttrs {
 
   /**
     * The x1 attribute is used to specify the first x-coordinate for drawing an SVG element that
-    * requires more than one coordinate. Elements that use x1 include <line>, <linearGradient>,
+    * requires more than one coordinate. Elements that use x1 include `<line>`, `<linearGradient>`,
     * and other gradient elements.
     *
-    * Value: <coordinate>
+    * Value: `<coordinate>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/x1 x1 @ MDN]]
     */
@@ -1950,10 +1950,10 @@ trait SvgAttrs {
 
   /**
     * The x2 attribute is used to specify the second x-coordinate for drawing an SVG element that
-    * requires more than one coordinate. Elements that use x2 include <line>, <linearGradient>,
+    * requires more than one coordinate. Elements that use x2 include `<line>`, `<linearGradient>`,
     * and other gradient elements.
     *
-    * Value: <coordinate>
+    * Value: `<coordinate>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/x2 x2 @ MDN]]
     */
@@ -1962,7 +1962,7 @@ trait SvgAttrs {
 
   /**
     * The xChannelSelector attribute indicates which color channel from the input image to use
-    * to displace the pixels in the <feDisplacementMap> filter primitive.
+    * to displace the pixels in the `<feDisplacementMap>` filter primitive.
     * If not specified, the effect is as if a value of A were specified.
     *
     * Value: R | G | B | A
@@ -1977,7 +1977,7 @@ trait SvgAttrs {
     * meaning of that link depends on the context of each element using it.
     * Note: This attribute is deprecated in SVG 2 in favor of simply using href.
     *
-    * Value: <IRI>
+    * Value: `<IRI>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/xlink:href xlink:href @ MDN]]
     */
@@ -1990,7 +1990,7 @@ trait SvgAttrs {
     * resource.
     * Note: This attribute is deprecated in SVG 2.
     *
-    * Value: <IRI>
+    * Value: `<IRI>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/xlink:role xlink:role @ MDN]]
     */
@@ -2002,7 +2002,7 @@ trait SvgAttrs {
     * by browsers or other user agents to provide additional information about the link.
     * Note: This attribute is deprecated in SVG 2.
     *
-    * Value: <string>
+    * Value: `<string>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/xlink:title xlink:title @ MDN]]
     */
@@ -2046,7 +2046,7 @@ trait SvgAttrs {
     * The y attribute defines a y-axis coordinate in the user coordinate system.
     * The exact effect of this coordinate depends on the element it's used on.
     *
-    * Value: <coordinate>
+    * Value: `<coordinate>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/y y @ MDN]]
     */
@@ -2055,10 +2055,10 @@ trait SvgAttrs {
 
   /**
     * The y1 attribute is used to specify the first y-coordinate for drawing an SVG element that
-    * requires more than one coordinate. Elements that use y1 include <line>, <linearGradient>,
+    * requires more than one coordinate. Elements that use y1 include `<line>`, `<linearGradient>`,
     * and other gradient elements.
     *
-    * Value: <coordinate>
+    * Value: `<coordinate>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/y1 y1 @ MDN]]
     */
@@ -2067,10 +2067,10 @@ trait SvgAttrs {
 
   /**
     * The y2 attribute is used to specify the second y-coordinate for drawing an SVG element that
-    * requires more than one coordinate. Elements that use y2 include <line>, <linearGradient>,
+    * requires more than one coordinate. Elements that use y2 include `<line>`, `<linearGradient>`,
     * and other gradient elements.
     *
-    * Value: <coordinate>
+    * Value: `<coordinate>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/y2 y2 @ MDN]]
     */
@@ -2079,7 +2079,7 @@ trait SvgAttrs {
 
   /**
     * The yChannelSelector attribute indicates which color channel from the input image to use
-    * to displace the pixels in the <feDisplacementMap> filter primitive.
+    * to displace the pixels in the `<feDisplacementMap>` filter primitive.
     * If not specified, the effect is as if a value of A were specified.
     *
     * Value: R | G | B | A
@@ -2091,10 +2091,10 @@ trait SvgAttrs {
 
   /**
     * The z attribute defines the location along the Z-axis for a light source in the coordinate
-    * system established by the primitiveUnits attribute on the <filter> element.
+    * system established by the primitiveUnits attribute on the `<filter>` element.
     * If the attribute is not specified, the effect is as if a value of 0 were specified.
     *
-    * Value: <number>
+    * Value: `<number>`
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/z z @ MDN]]
     */

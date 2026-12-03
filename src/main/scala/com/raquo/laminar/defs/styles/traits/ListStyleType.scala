@@ -19,7 +19,7 @@ trait ListStyleType extends None[String] { this: StyleProp[String] =>
   /** A filled square */
   lazy val square: StyleSetter[String, String] = this := "square"
 
-  /** Decimal numbers begining with 1 */
+  /** Decimal numbers beginning with 1 */
   lazy val decimal: StyleSetter[String, String] = this := "decimal"
 
   /** Han decimal numbers */

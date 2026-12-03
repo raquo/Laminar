@@ -43,7 +43,7 @@ trait WindowEventProps { this: GlobalEventProps =>
 
 
   /**
-    * Script to be run when there has been changes to the anchor part of the a URL
+    * Script to be run when there has been changes to the anchor part of the URL
     *
     *  - [[https://developer.mozilla.org/en-US/docs/Web/API/Window/hashchange_event hashchange_event @ MDN]]
     *  - [[https://developer.mozilla.org/en-US/docs/Web/API/HashChangeEvent HashChangeEvent @ MDN]]

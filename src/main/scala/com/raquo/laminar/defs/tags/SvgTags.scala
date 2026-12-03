@@ -200,9 +200,9 @@ trait SvgTags {
     * and feFuncA return.
     *
     *  - [[https://developer.mozilla.org/en-US/docs/Web/SVG/Element/feComponentTransfer feComponentTransfer @ MDN]]
-    *  - [[https://developer.mozilla.org/en-US/docs/Web/API/SVGComponentTransferFunctionElement SVGComponentTransferFunctionElement @ MDN]]
+    *  - [[https://developer.mozilla.org/en-US/docs/Web/API/SVGFEComponentTransferElement SVGFEComponentTransferElement @ MDN]]
     */
-  lazy val feComponentTransfer: SvgTag[dom.SVGComponentTransferFunctionElement] = svgTag("feComponentTransfer")
+  lazy val feComponentTransfer: SvgTag[dom.SVGFEComponentTransferElement] = svgTag("feComponentTransfer")
 
 
   /**
@@ -252,14 +252,14 @@ trait SvgTags {
 
 
   /**
-    * This filter primitive define a distant light source that can be used
+    * This filter primitive defines a distant light source that can be used
     * within a lighting filter primitive: feDiffuseLighting or
     * feSpecularLighting.
     *
-    *  - [[https://developer.mozilla.org/en-US/docs/Web/SVG/Element/feDistantLighting feDistantLighting @ MDN]]
+    *  - [[https://developer.mozilla.org/en-US/docs/Web/SVG/Element/feDistantLight feDistantLight @ MDN]]
     *  - [[https://developer.mozilla.org/en-US/docs/Web/API/SVGFEDistantLightElement SVGFEDistantLightElement @ MDN]]
     */
-  lazy val feDistantLighting: SvgTag[dom.SVGFEDistantLightElement] = svgTag("feDistantLighting")
+  lazy val feDistantLight: SvgTag[dom.SVGFEDistantLightElement] = svgTag("feDistantLight")
 
 
   /**
@@ -376,6 +376,10 @@ trait SvgTags {
 
 
   /**
+    * This filter primitive defines a light source which allows creating a point light
+    * effect. It can be used within a lighting filter primitive: feDiffuseLighting or
+    * feSpecularLighting.
+    *
     *  - [[https://developer.mozilla.org/en-US/docs/Web/SVG/Element/fePointLight fePointLight @ MDN]]
     *  - [[https://developer.mozilla.org/en-US/docs/Web/API/SVGFEPointLightElement SVGFEPointLightElement @ MDN]]
     */
@@ -398,10 +402,14 @@ trait SvgTags {
 
 
   /**
-    *  - [[https://developer.mozilla.org/en-US/docs/Web/SVG/Element/feSpotlight feSpotlight @ MDN]]
+    * This filter primitive defines a light source which allows creating a spotlight
+    * effect. It can be used within a lighting filter primitive: feDiffuseLighting or
+    * feSpecularLighting.
+    *
+    *  - [[https://developer.mozilla.org/en-US/docs/Web/SVG/Element/feSpotLight feSpotLight @ MDN]]
     *  - [[https://developer.mozilla.org/en-US/docs/Web/API/SVGFESpotLightElement SVGFESpotLightElement @ MDN]]
     */
-  lazy val feSpotlight: SvgTag[dom.SVGFESpotLightElement] = svgTag("feSpotlight")
+  lazy val feSpotLight: SvgTag[dom.SVGFESpotLightElement] = svgTag("feSpotLight")
 
 
   /**
@@ -540,7 +548,7 @@ trait SvgTags {
 
 
   /**
-    * The SVG Image Element (image) allows a raster image into be included in
+    * The SVG Image Element (image) allows a raster image to be included in
     * an SVG document.
     *
     *  - [[https://developer.mozilla.org/en-US/docs/Web/SVG/Element/image image @ MDN]]
@@ -702,7 +710,7 @@ trait SvgTags {
 
   /**
     * The ramp of colors to use on a gradient is defined by the stop elements
-    * that are child elements to either the lineargradient element or the
+    * that are child elements to either the linearGradient element or the
     * radialGradient element.
     *
     *  - [[https://developer.mozilla.org/en-US/docs/Web/SVG/Element/stop stop @ MDN]]
@@ -787,9 +795,9 @@ trait SvgTags {
     * generally improve accessibility of SVG documents.
     *
     *  - [[https://developer.mozilla.org/en-US/docs/Web/SVG/Element/title title @ MDN]]
-    *  - [[https://developer.mozilla.org/en-US/docs/Web/API/SVGTextPathElement SVGTextPathElement @ MDN]]
+    *  - [[https://developer.mozilla.org/en-US/docs/Web/API/SVGTitleElement SVGTitleElement @ MDN]]
     */
-  lazy val titleTag: SvgTag[dom.SVGTextPathElement] = svgTag("title")
+  lazy val titleTag: SvgTag[dom.SVGTitleElement] = svgTag("title")
 
 
   /**

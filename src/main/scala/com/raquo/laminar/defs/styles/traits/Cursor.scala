@@ -118,7 +118,7 @@ trait Cursor extends Auto[String] with None[String] { this: StyleProp[String] =>
   /** Indicates that something can be grabbed (dragged to be moved). */
   lazy val grab: StyleSetter[String, String] = this := "grab"
 
-  /** Indicates that something can be grabbed (dragged to be moved). */
+  /** Indicates that something is being grabbed (dragged to be moved). */
   lazy val grabbing: StyleSetter[String, String] = this := "grabbing"
 
 }

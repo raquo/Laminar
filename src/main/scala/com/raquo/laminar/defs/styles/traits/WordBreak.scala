@@ -26,8 +26,6 @@ trait WordBreak extends Normal[String] { this: StyleProp[String] =>
     * To prevent overflow, normally unbreakable words may be broken at
     * arbitrary points if there are no otherwise acceptable break points
     * in the line.
-    *
-    * Note: IE does not support this value
     */
   lazy val breakWord: StyleSetter[String, String] = this := "break-word"
 

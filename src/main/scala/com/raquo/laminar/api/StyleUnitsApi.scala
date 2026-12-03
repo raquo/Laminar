@@ -11,7 +11,8 @@ with units.GlobalUnits[StyleEncoder]
 with units.Color[String]
 with units.Length[StyleEncoder]
 with units.Time[StyleEncoder]
-with units.Url[StyleEncoder] {
+with units.Url[StyleEncoder]
+with units.Gradient[StyleEncoder] {
 
   override protected def styleSetter(value: String): String = value
 

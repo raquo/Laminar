@@ -64,8 +64,6 @@ trait GlobalAttrs {
   /**
     * The slot global attribute assigns a slot in a shadow DOM shadow tree to an element.
     *
-    * MDN – https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/slot
-    *
     * [[https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/slot slot @ MDN]]
     */
   lazy val slot: GlobalAttr[String] = stringGlobalAttr("slot")

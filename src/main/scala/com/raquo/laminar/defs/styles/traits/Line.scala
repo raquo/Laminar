@@ -53,14 +53,14 @@ trait Line { this: StyleProp[String] =>
   /**
     * Displays a border that makes the box appear embedded. It is the opposite
     * of outset. When applied to a table cell with border-collapse set to
-    * collapsed, this value behaves like groove.
+    * collapse, this value behaves like groove.
     */
   lazy val inset: StyleSetter[String, String] = this := "inset"
 
   /**
     * Displays a border that makes the box appear in 3D, embossed. It is the
     * opposite of inset. When applied to a table cell with border-collapse set
-    * to collapsed, this value behaves like ridge.
+    * to collapse, this value behaves like ridge.
     */
   lazy val outset: StyleSetter[String, String] = this := "outset"
 

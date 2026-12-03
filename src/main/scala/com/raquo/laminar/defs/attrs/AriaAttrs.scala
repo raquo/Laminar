@@ -129,6 +129,8 @@ trait AriaAttrs {
     *
     * Enumerated: "copy" | "move" | "link" | "execute" | "popup" | "none" (default)
     *
+    * Note: This attribute is deprecated in ARIA 1.1.
+    *
     * [[https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes/aria-dropeffect aria-dropeffect @ MDN]]
     */
   lazy val dropEffect: AriaAttr[String] = stringAriaAttr("dropeffect")
@@ -155,6 +157,8 @@ trait AriaAttrs {
 
   /**
     * Indicates an element's "grabbed" state in a drag-and-drop operation.
+    *
+    * Note: This attribute is deprecated in ARIA 1.1.
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes/aria-grabbed aria-grabbed @ MDN]]
     */
