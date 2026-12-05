@@ -10,7 +10,11 @@ with DerivedStyleBuilder[StyleEncoder]
 with units.GlobalUnits[StyleEncoder]
 with units.Color[String]
 with units.Length[StyleEncoder]
+with units.GridTrackList[StyleEncoder]
+with units.GridLine[StyleEncoder]
 with units.Time[StyleEncoder]
+with units.Angle[StyleEncoder]
+with units.TimingFunction[String]
 with units.Url[StyleEncoder]
 with units.Gradient[StyleEncoder] {
 

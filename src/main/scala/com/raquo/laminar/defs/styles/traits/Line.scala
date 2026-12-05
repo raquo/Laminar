@@ -8,7 +8,7 @@ import com.raquo.laminar.modifiers.SimpleKeySetter.StyleSetter
 //  - See `project/DomDefsGenerator.scala` for code generation params
 //  - Contribute to https://github.com/raquo/scala-dom-types to add missing tags / attrs / props / etc.
 
-trait Line { this: StyleProp[String] =>
+trait Line extends None[String] { this: StyleProp[String] =>
 
 
 

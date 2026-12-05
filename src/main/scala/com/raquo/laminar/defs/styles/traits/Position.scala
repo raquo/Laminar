@@ -42,4 +42,11 @@ trait Position { this: StyleProp[String] =>
     */
   lazy val fixed: StyleSetter[String, String] = this := "fixed"
 
+  /**
+    * Positioned according to the normal flow, then offset relative to its nearest
+    * scrolling ancestor once it crosses the threshold set by top / right / bottom /
+    * left, staying stuck there while its containing block is in view.
+    */
+  lazy val sticky: StyleSetter[String, String] = this := "sticky"
+
 }

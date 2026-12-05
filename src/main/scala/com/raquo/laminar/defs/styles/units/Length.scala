@@ -42,6 +42,10 @@ trait Length[DSP[_]] extends Calc[DSP] { this: DerivedStyleBuilder[DSP] =>
   lazy val ch: DSP[Int | Double] = derivedStyle(n => s"${n}ch")
 
 
+  /** `ex` represents the x-height of the element's font, i.e. the height of lowercase letters. */
+  lazy val ex: DSP[Int | Double] = derivedStyle(n => s"${n}ex")
+
+
 
   // -- Viewport-percentage lengths --
 
@@ -51,9 +55,39 @@ trait Length[DSP[_]] extends Calc[DSP] { this: DerivedStyleBuilder[DSP] =>
   /** 1 vw is equal to 1% of the width of the viewport's initial containing block */
   lazy val vw: DSP[Int | Double] = derivedStyle(n => s"${n}vw")
 
-  /** 1 vmax is equal to the larger of 1 vw and 1 vh */
+  /** 1 vmax is equal to the larger of 1 [[vw]] and 1 [[vh]] */
   lazy val vmax: DSP[Int | Double] = derivedStyle(n => s"${n}vmax")
 
-  /** 1 vmin is equal to the smaller of 1 vw and 1 vh */
+  /** 1 vmin is equal to the smaller of 1 [[vw]] and 1 [[vh]] */
   lazy val vmin: DSP[Int | Double] = derivedStyle(n => s"${n}vmin")
+
+  /** Like [[vh]], but for the dynamic viewport, which changes as mobile browser UI
+    * (e.g. the address bar) shows and hides.
+    */
+  lazy val dvh: DSP[Int | Double] = derivedStyle(n => s"${n}dvh")
+
+  /** Like [[vw]], but for the dynamic viewport, which changes as mobile browser UI shows and hides. */
+  lazy val dvw: DSP[Int | Double] = derivedStyle(n => s"${n}dvw")
+
+  /** Like [[vh]], but for the small viewport, i.e. assuming mobile browser UI is shown. */
+  lazy val svh: DSP[Int | Double] = derivedStyle(n => s"${n}svh")
+
+  /** Like [[vw]], but for the small viewport, i.e. assuming mobile browser UI is shown. */
+  lazy val svw: DSP[Int | Double] = derivedStyle(n => s"${n}svw")
+
+  /** Like [[vh]], but for the large viewport, i.e. assuming mobile browser UI is hidden. */
+  lazy val lvh: DSP[Int | Double] = derivedStyle(n => s"${n}lvh")
+
+  /** Like [[vw]], but for the large viewport, i.e. assuming mobile browser UI is hidden. */
+  lazy val lvw: DSP[Int | Double] = derivedStyle(n => s"${n}lvw")
+
+
+
+  // -- Container query lengths --
+
+  /** 1 cqw is equal to 1% of the width of the nearest query container */
+  lazy val cqw: DSP[Int | Double] = derivedStyle(n => s"${n}cqw")
+
+  /** 1 cqh is equal to 1% of the height of the nearest query container */
+  lazy val cqh: DSP[Int | Double] = derivedStyle(n => s"${n}cqh")
 }

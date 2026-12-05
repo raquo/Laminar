@@ -51,7 +51,7 @@ class DerivedStyleBuilderSpec extends UnitSpec {
 
   it("encodeCalcValue: rejects characters that calc and gradients never need") {
     List(
-      "\"", "'", "\\", ";", ":", "!", "@", "{", "}", "[", "]", "<", "&", "`", "|", "=", "?"
+      "\"", "'", "\\", ";", ":", "!", "@", "{", "}", "<", "&", "`", "|", "=", "?"
     ).foreach { c =>
       assertInvalid(s"1px $c 2px", s"character `$c` is not allowed")(encoders.encodeCalcValue)
     }
@@ -95,6 +95,39 @@ class DerivedStyleBuilderSpec extends UnitSpec {
 
     assertEquals(encoders.encodeCalcValue("1px * 2 / 3"), "1px * 2 / 3")
     assertEquals(encoders.encodeCalcValue("1px*/2"), "1px*/2")
+  }
+
+  it("encodeCalcValue: allows names in brackets, for grid line names") {
+    List(
+      "3, [col-start] 1fr [col_end x2]",
+      "auto-fill, [a] minmax(8rem, 1fr) [b]",
+      "[\n  a\tb  ]",
+      "2, minmax(1px, 2px) [a] (b)"
+    ).foreach { exp =>
+      assertEquals(encoders.encodeCalcValue(exp), exp)
+    }
+
+    // -- only names are allowed inside brackets, so they can't hide or add parentheses
+
+    assertInvalid("[a ) b], url(x", "character `)` is not allowed in `[...]`")(encoders.encodeCalcValue)
+    assertInvalid("[a ( b]", "character `(` is not allowed in `[...]`")(encoders.encodeCalcValue)
+    assertInvalid("[[a]]", "character `[` is not allowed in `[...]`")(encoders.encodeCalcValue)
+    assertInvalid("[a, b]", "character `,` is not allowed in `[...]`")(encoders.encodeCalcValue)
+    assertInvalid("1fr [a", "unclosed `[`")(encoders.encodeCalcValue)
+    assertInvalid("1fr ]", "unmatched `]`")(encoders.encodeCalcValue)
+    assertInvalid("[a]), url(x", "unmatched `)`")(encoders.encodeCalcValue)
+    assertInvalid("[a]url(x)", "`url(` is not allowed")(encoders.encodeCalcValue)
+  }
+
+  it("style.<grid track helpers> wrap and validate their arguments") {
+    assertEquals(style.repeat("3, [col] 1fr"), "repeat(3, [col] 1fr)")
+    assertEquals(style.minmax("100px, 1fr"), "minmax(100px, 1fr)")
+    assertEquals(style.fitContent("300px"), "fit-content(300px)")
+    assertEquals(style.fr(1), "1fr")
+    assertEquals(style.span(2), "span 2")
+
+    assertInvalid("3, 1fr), url(x", "unmatched `)`")(style.repeat)
+    assertInvalid("[a ) b]", "character `)` is not allowed in `[...]`")(style.repeat)
   }
 
   it("style.calc and style.<gradient> throw on invalid values") {

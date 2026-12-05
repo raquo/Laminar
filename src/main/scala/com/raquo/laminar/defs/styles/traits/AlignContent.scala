@@ -8,12 +8,10 @@ import com.raquo.laminar.modifiers.SimpleKeySetter.StyleSetter
 //  - See `project/DomDefsGenerator.scala` for code generation params
 //  - Contribute to https://github.com/raquo/scala-dom-types to add missing tags / attrs / props / etc.
 
-trait AlignContent extends FlexPosition { this: StyleProp[String] =>
+trait AlignContent extends ContentAlignment { this: StyleProp[String] =>
 
-  lazy val spaceBetween: StyleSetter[String, String] = this := "space-between"
+  lazy val baseline: StyleSetter[String, String] = this := "baseline"
 
-  lazy val spaceAround: StyleSetter[String, String] = this := "space-around"
-
-  lazy val spaceEvenly: StyleSetter[String, String] = this := "space-evenly"
+  lazy val firstBaseline: StyleSetter[String, String] = this := "first baseline"
 
 }

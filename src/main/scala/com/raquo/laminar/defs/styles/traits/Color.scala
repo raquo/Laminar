@@ -16,6 +16,9 @@ trait Color { this: StyleProp[String] =>
     */
   lazy val currentColor: StyleSetter[String, String] = this := "currentcolor"
 
+  /** Fully transparent color, i.e. `rgb(0 0 0 / 0)`. */
+  lazy val transparent: StyleSetter[String, String] = this := "transparent"
+
   lazy val aqua: StyleSetter[String, String] = this := "aqua"
 
   lazy val black: StyleSetter[String, String] = this := "black"
@@ -37,6 +40,8 @@ trait Color { this: StyleProp[String] =>
   lazy val navy: StyleSetter[String, String] = this := "navy"
 
   lazy val olive: StyleSetter[String, String] = this := "olive"
+
+  lazy val orange: StyleSetter[String, String] = this := "orange"
 
   lazy val purple: StyleSetter[String, String] = this := "purple"
 

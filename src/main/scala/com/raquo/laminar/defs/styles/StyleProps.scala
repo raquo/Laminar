@@ -47,47 +47,74 @@ trait StyleProps {
 
   // -- Shared types --
 
+  protected def alignContentStyle(key: String): StyleProp[String] with s.AlignContent =
+    new StyleProp[String](key) with s.AlignContent
+
   protected def autoStyle[V](key: String): StyleProp[V] with s.Auto[V] =
     new StyleProp[V](key) with s.Auto[V]
+
+  protected def backgroundPositionStyle(key: String): StyleProp[String] with s.BackgroundPosition =
+    new StyleProp[String](key) with s.BackgroundPosition
+
+  protected def backgroundRepeatStyle(key: String): StyleProp[String] with s.BackgroundRepeat =
+    new StyleProp[String](key) with s.BackgroundRepeat
 
   protected def backgroundSizeStyle(key: String): StyleProp[String] with s.BackgroundSize =
     new StyleProp[String](key) with s.BackgroundSize
 
+  protected def borderLineStyle(key: String): StyleProp[String] with s.BorderLine =
+    new StyleProp[String](key) with s.BorderLine
+
+  protected def colorAutoStyle(key: String): StyleProp[String] with s.Color with s.Auto[String] with u.Color[SSS] =
+    new StyleProp[String](key) with s.Color with s.Auto[String] with u.Color[SSS]
+
   protected def colorStyle(key: String): StyleProp[String] with s.Color with u.Color[SSS] =
     new StyleProp[String](key) with s.Color with u.Color[SSS]
+
+  protected def flexPositionAutoStyle(key: String): StyleProp[String] with s.FlexPosition with s.Auto[String] =
+    new StyleProp[String](key) with s.FlexPosition with s.Auto[String]
 
   protected def flexPositionStyle(key: String): StyleProp[String] with s.FlexPosition =
     new StyleProp[String](key) with s.FlexPosition
 
+  protected def gridLineStyle(key: String): StyleProp[Int | String] with s.Auto[Int | String] with u.GridLine[DSP] =
+    new StyleProp[Int | String](key) with s.Auto[Int | String] with u.GridLine[DSP]
+
+  protected def gridTemplateStyle(key: String): StyleProp[String] with s.GridTemplate =
+    new StyleProp[String](key) with s.GridTemplate
+
+  protected def gridTrackSizeStyle(key: String): StyleProp[String] with s.GridTrackSize =
+    new StyleProp[String](key) with s.GridTrackSize
+
   protected def imageNoneStyle(key: String): StyleProp[String] with s.None[String] with u.Url[DSP] with u.Gradient[DSP] =
     new StyleProp[String](key) with s.None[String] with u.Url[DSP] with u.Gradient[DSP]
-
-  protected def imageStyle(key: String): StyleProp[String] with u.Url[DSP] with u.Gradient[DSP] =
-    new StyleProp[String](key) with u.Url[DSP] with u.Gradient[DSP]
 
   protected def lengthAutoStyle(key: String): StyleProp[String] with s.Auto[String] with u.Length[DSP] =
     new StyleProp[String](key) with s.Auto[String] with u.Length[DSP]
 
+  protected def lengthNormalStyle(key: String): StyleProp[String] with s.Normal[String] with u.Length[DSP] =
+    new StyleProp[String](key) with s.Normal[String] with u.Length[DSP]
+
   protected def lengthStyle(key: String): StyleProp[String] with u.Length[DSP] =
     new StyleProp[String](key) with u.Length[DSP]
 
-  protected def lineStyle(key: String): StyleProp[String] with s.Line =
-    new StyleProp[String](key) with s.Line
+  protected def lineWidthStyle(key: String): StyleProp[String] with s.LineWidth =
+    new StyleProp[String](key) with s.LineWidth
 
-  protected def maxLengthStyle(key: String): StyleProp[String] with s.MinMaxLength with s.None[String] =
-    new StyleProp[String](key) with s.MinMaxLength with s.None[String]
-
-  protected def minLengthStyle(key: String): StyleProp[String] with s.MinMaxLength with s.Auto[String] =
+  protected def minMaxLengthAutoStyle(key: String): StyleProp[String] with s.MinMaxLength with s.Auto[String] =
     new StyleProp[String](key) with s.MinMaxLength with s.Auto[String]
+
+  protected def minMaxLengthNoneStyle(key: String): StyleProp[String] with s.MinMaxLength with s.None[String] =
+    new StyleProp[String](key) with s.MinMaxLength with s.None[String]
 
   protected def noneStyle[V](key: String): StyleProp[V] with s.None[V] =
     new StyleProp[V](key) with s.None[V]
 
-  protected def normalStyle[V](key: String): StyleProp[V] with s.Normal[V] =
-    new StyleProp[V](key) with s.Normal[V]
-
   protected def overflowStyle(key: String): StyleProp[String] with s.Overflow =
     new StyleProp[String](key) with s.Overflow
+
+  protected def overscrollBehaviorStyle(key: String): StyleProp[String] with s.OverscrollBehavior =
+    new StyleProp[String](key) with s.OverscrollBehavior
 
   protected def paddingBoxSizingStyle(key: String): StyleProp[String] with s.PaddingBoxSizing =
     new StyleProp[String](key) with s.PaddingBoxSizing
@@ -98,14 +125,29 @@ trait StyleProps {
   protected def textAlignStyle(key: String): StyleProp[String] with s.TextAlign =
     new StyleProp[String](key) with s.TextAlign
 
+  protected def textDecorationLineStyle(key: String): StyleProp[String] with s.TextDecoration =
+    new StyleProp[String](key) with s.TextDecoration
+
   protected def timeStyle(key: String): StyleProp[String] with u.Time[DSP] =
     new StyleProp[String](key) with u.Time[DSP]
+
+  protected def timingFunctionStyle(key: String): StyleProp[String] with s.TimingFunction with u.TimingFunction[SSS] =
+    new StyleProp[String](key) with s.TimingFunction with u.TimingFunction[SSS]
 
 
   // -- Unique types --
 
-  protected def alignContentStyle(key: String): StyleProp[String] with s.AlignContent =
-    new StyleProp[String](key) with s.AlignContent
+  protected def animationDirectionStyle(key: String): StyleProp[String] with s.AnimationDirection =
+    new StyleProp[String](key) with s.AnimationDirection
+
+  protected def animationFillModeStyle(key: String): StyleProp[String] with s.AnimationFillMode =
+    new StyleProp[String](key) with s.AnimationFillMode
+
+  protected def animationIterationCountStyle(key: String): StyleProp[Double | String] with s.AnimationIterationCount[Double | String] =
+    new StyleProp[Double | String](key) with s.AnimationIterationCount[Double | String]
+
+  protected def animationPlayStateStyle(key: String): StyleProp[String] with s.AnimationPlayState =
+    new StyleProp[String](key) with s.AnimationPlayState
 
   protected def backfaceVisibilityStyle(key: String): StyleProp[String] with s.BackfaceVisibility =
     new StyleProp[String](key) with s.BackfaceVisibility
@@ -119,6 +161,9 @@ trait StyleProps {
   protected def boxSizingStyle(key: String): StyleProp[String] with s.BoxSizing =
     new StyleProp[String](key) with s.BoxSizing
 
+  protected def captionSideStyle(key: String): StyleProp[String] with s.CaptionSide =
+    new StyleProp[String](key) with s.CaptionSide
+
   protected def clearStyle(key: String): StyleProp[String] with s.Clear =
     new StyleProp[String](key) with s.Clear
 
@@ -127,6 +172,12 @@ trait StyleProps {
 
   protected def colorUrlNoneStyle(key: String): StyleProp[String] with s.Color with s.None[String] with u.Color[SSS] with u.Url[DSP] =
     new StyleProp[String](key) with s.Color with s.None[String] with u.Color[SSS] with u.Url[DSP]
+
+  protected def columnFillStyle(key: String): StyleProp[String] with s.ColumnFill =
+    new StyleProp[String](key) with s.ColumnFill
+
+  protected def columnSpanStyle(key: String): StyleProp[Int | String] with s.ColumnSpan[Int | String] =
+    new StyleProp[Int | String](key) with s.ColumnSpan[Int | String]
 
   protected def cursorStyle(key: String): StyleProp[String] with s.Cursor =
     new StyleProp[String](key) with s.Cursor
@@ -149,6 +200,9 @@ trait StyleProps {
   protected def floatStyle(key: String): StyleProp[String] with s.Float =
     new StyleProp[String](key) with s.Float
 
+  protected def fontFamilyStyle(key: String): StyleProp[String] with s.FontFamily =
+    new StyleProp[String](key) with s.FontFamily
+
   protected def fontFeatureSettings(key: String): StyleProp[String] with s.FontFeatureSettings =
     new StyleProp[String](key) with s.FontFeatureSettings
 
@@ -158,14 +212,32 @@ trait StyleProps {
   protected def fontStyleStyle(key: String): StyleProp[String] with s.FontStyle =
     new StyleProp[String](key) with s.FontStyle
 
-  protected def fontWeightStyle(key: String): StyleProp[String] with s.FontWeight =
-    new StyleProp[String](key) with s.FontWeight
+  protected def fontWeightStyle(key: String): StyleProp[Int | String] with s.FontWeight[Int | String] =
+    new StyleProp[Int | String](key) with s.FontWeight[Int | String]
+
+  protected def gridAutoFlowStyle(key: String): StyleProp[String] with s.GridAutoFlow =
+    new StyleProp[String](key) with s.GridAutoFlow
+
+  protected def isolationStyle(key: String): StyleProp[String] with s.Isolation =
+    new StyleProp[String](key) with s.Isolation
 
   protected def justifyContentStyle(key: String): StyleProp[String] with s.JustifyContent =
     new StyleProp[String](key) with s.JustifyContent
 
-  protected def lengthNormalStyle(key: String): StyleProp[String] with s.Normal[String] with u.Length[DSP] =
-    new StyleProp[String](key) with s.Normal[String] with u.Length[DSP]
+  protected def justifyItemsStyle(key: String): StyleProp[String] with s.JustifyItems =
+    new StyleProp[String](key) with s.JustifyItems
+
+  protected def justifySelfAutoStyle(key: String): StyleProp[String] with s.JustifySelf with s.Auto[String] =
+    new StyleProp[String](key) with s.JustifySelf with s.Auto[String]
+
+  protected def lengthNoneStyle(key: String): StyleProp[String] with s.None[String] with u.Length[DSP] =
+    new StyleProp[String](key) with s.None[String] with u.Length[DSP]
+
+  protected def lineAutoStyle(key: String): StyleProp[String] with s.Line with s.Auto[String] =
+    new StyleProp[String](key) with s.Line with s.Auto[String]
+
+  protected def lineHeightStyle(key: String): StyleProp[Double | String] with s.Normal[Double | String] with u.Length[DSP] =
+    new StyleProp[Double | String](key) with s.Normal[Double | String] with u.Length[DSP]
 
   protected def listStylePositionStyle(key: String): StyleProp[String] with s.ListStylePosition =
     new StyleProp[String](key) with s.ListStylePosition
@@ -176,8 +248,14 @@ trait StyleProps {
   protected def mixBlendModeStyle(key: String): StyleProp[String] with s.MixBlendMode =
     new StyleProp[String](key) with s.MixBlendMode
 
+  protected def objectFitStyle(key: String): StyleProp[String] with s.ObjectFit =
+    new StyleProp[String](key) with s.ObjectFit
+
   protected def overflowWrapStyle(key: String): StyleProp[String] with s.OverflowWrap =
     new StyleProp[String](key) with s.OverflowWrap
+
+  protected def paintOrderStyle(key: String): StyleProp[String] with s.PaintOrder =
+    new StyleProp[String](key) with s.PaintOrder
 
   protected def pointerEventsStyle(key: String): StyleProp[String] with s.PointerEvents =
     new StyleProp[String](key) with s.PointerEvents
@@ -185,11 +263,35 @@ trait StyleProps {
   protected def positionStyle(key: String): StyleProp[String] with s.Position =
     new StyleProp[String](key) with s.Position
 
+  protected def resizeStyle(key: String): StyleProp[String] with s.Resize =
+    new StyleProp[String](key) with s.Resize
+
+  protected def scrollBehaviorStyle(key: String): StyleProp[String] with s.ScrollBehavior =
+    new StyleProp[String](key) with s.ScrollBehavior
+
+  protected def scrollSnapAlignStyle(key: String): StyleProp[String] with s.ScrollSnapAlign =
+    new StyleProp[String](key) with s.ScrollSnapAlign
+
+  protected def scrollSnapStopStyle(key: String): StyleProp[String] with s.ScrollSnapStop =
+    new StyleProp[String](key) with s.ScrollSnapStop
+
+  protected def scrollSnapTypeStyle(key: String): StyleProp[String] with s.ScrollSnapType =
+    new StyleProp[String](key) with s.ScrollSnapType
+
+  protected def scrollbarGutterStyle(key: String): StyleProp[String] with s.ScrollbarGutter =
+    new StyleProp[String](key) with s.ScrollbarGutter
+
+  protected def scrollbarWidthStyle(key: String): StyleProp[String] with s.ScrollbarWidth =
+    new StyleProp[String](key) with s.ScrollbarWidth
+
   protected def tableLayoutStyle(key: String): StyleProp[String] with s.TableLayout =
     new StyleProp[String](key) with s.TableLayout
 
-  protected def textDecorationStyle(key: String): StyleProp[String] with s.TextDecoration =
-    new StyleProp[String](key) with s.TextDecoration
+  protected def textDecorationStyleStyle(key: String): StyleProp[String] with s.TextDecorationStyle =
+    new StyleProp[String](key) with s.TextDecorationStyle
+
+  protected def textDecorationThicknessStyle(key: String): StyleProp[String] with s.TextDecorationThickness =
+    new StyleProp[String](key) with s.TextDecorationThickness
 
   protected def textOverflowStyle(key: String): StyleProp[String] with s.TextOverflow =
     new StyleProp[String](key) with s.TextOverflow
@@ -200,8 +302,11 @@ trait StyleProps {
   protected def textUnderlinePositionStyle(key: String): StyleProp[String] with s.TextUnderlinePosition =
     new StyleProp[String](key) with s.TextUnderlinePosition
 
-  protected def urlNoneStyle(key: String): StyleProp[String] with s.None[String] with u.Url[DSP] =
-    new StyleProp[String](key) with s.None[String] with u.Url[DSP]
+  protected def transformStyleStyle(key: String): StyleProp[String] with s.TransformStyle =
+    new StyleProp[String](key) with s.TransformStyle
+
+  protected def urlNoneStyle(key: String): StyleProp[String] with s.None[String] with s.Normal[String] with u.Url[DSP] =
+    new StyleProp[String](key) with s.None[String] with s.Normal[String] with u.Url[DSP]
 
   protected def userSelectStyle(key: String): StyleProp[String] with s.UserSelect =
     new StyleProp[String](key) with s.UserSelect
@@ -221,6 +326,16 @@ trait StyleProps {
 
 
   // -- Style Props --
+
+
+  /**
+    * The accent-color CSS property sets the accent color for user-interface
+    * controls generated by some elements, such as checkboxes, radio buttons,
+    * range inputs and progress bars.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/accent-color accent-color @ MDN]]
+    */
+  lazy val accentColor: StyleProp[String] with s.Color with s.Auto[String] with u.Color[SSS] = colorAutoStyle("accent-color")
 
 
   /**
@@ -275,7 +390,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/animation-direction animation-direction @ MDN]]
     */
-  lazy val animationDirection: StyleProp[String] = stringStyle("animation-direction")
+  lazy val animationDirection: StyleProp[String] with s.AnimationDirection = animationDirectionStyle("animation-direction")
 
 
   /**
@@ -296,7 +411,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/animation-fill-mode animation-fill-mode @ MDN]]
     */
-  lazy val animationFillMode: StyleProp[String] = stringStyle("animation-fill-mode")
+  lazy val animationFillMode: StyleProp[String] with s.AnimationFillMode = animationFillModeStyle("animation-fill-mode")
 
 
   /**
@@ -305,7 +420,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/animation-iteration-count animation-iteration-count @ MDN]]
     */
-  lazy val animationIterationCount: StyleProp[Double | String] = doubleStyle("animation-iteration-count")
+  lazy val animationIterationCount: StyleProp[Double | String] with s.AnimationIterationCount[Double | String] = animationIterationCountStyle("animation-iteration-count")
 
 
   /**
@@ -330,7 +445,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/animation-play-state animation-play-state @ MDN]]
     */
-  lazy val animationPlayState: StyleProp[String] = stringStyle("animation-play-state")
+  lazy val animationPlayState: StyleProp[String] with s.AnimationPlayState = animationPlayStateStyle("animation-play-state")
 
 
   /**
@@ -348,7 +463,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/animation-timing-function animation-timing-function @ MDN]]
     */
-  lazy val animationTimingFunction: StyleProp[String] = stringStyle("animation-timing-function")
+  lazy val animationTimingFunction: StyleProp[String] with s.TimingFunction with u.TimingFunction[SSS] = timingFunctionStyle("animation-timing-function")
 
 
   /**
@@ -381,7 +496,33 @@ trait StyleProps {
     *  - [[https://developer.mozilla.org/en-US/docs/Web/CSS/align-self align-self @ MDN]]
     *  - [[https://css-tricks.com/snippets/css/a-guide-to-flexbox/ Guide to Flexbox @ CSS-Tricks]]
     */
-  lazy val alignSelf: StyleProp[String] with s.FlexPosition = flexPositionStyle("align-self")
+  lazy val alignSelf: StyleProp[String] with s.FlexPosition with s.Auto[String] = flexPositionAutoStyle("align-self")
+
+
+  /**
+    * The aspect-ratio CSS property sets a preferred aspect ratio for the box,
+    * which will be used in the calculation of auto sizes and some other layout
+    * functions.
+    *
+    * Accepts a number like 1.5, or a string like "16 / 9" or "auto 16 / 9"
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/aspect-ratio aspect-ratio @ MDN]]
+    */
+  lazy val aspectRatio: StyleProp[Double | String] with s.Auto[Double | String] = autoStyle("aspect-ratio")
+
+
+  /**
+    * The backdrop-filter CSS property lets you apply graphical effects such as
+    * blurring or color shifting to the area behind an element. Because it applies
+    * to everything behind the element, to see the effect the element or its
+    * background needs to be transparent or partially transparent.
+    *
+    * Value: none, or a space-separated list of filter functions,
+    * e.g. "blur(4px) brightness(60%)".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/backdrop-filter backdrop-filter @ MDN]]
+    */
+  lazy val backdropFilter: StyleProp[String] with s.None[String] = noneStyle("backdrop-filter")
 
 
   /**
@@ -437,7 +578,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/background-image background-image @ MDN]]
     */
-  lazy val backgroundImage: StyleProp[String] with u.Url[DSP] with u.Gradient[DSP] = imageStyle("background-image")
+  lazy val backgroundImage: StyleProp[String] with s.None[String] with u.Url[DSP] with u.Gradient[DSP] = imageNoneStyle("background-image")
 
 
   /**
@@ -459,7 +600,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/background-position background-position @ MDN]]
     */
-  lazy val backgroundPosition: StyleProp[String] = stringStyle("background-position")
+  lazy val backgroundPosition: StyleProp[String] with s.BackgroundPosition = backgroundPositionStyle("background-position")
 
 
   /**
@@ -473,7 +614,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/background-repeat background-repeat @ MDN]]
     */
-  lazy val backgroundRepeat: StyleProp[String] = stringStyle("background-repeat")
+  lazy val backgroundRepeat: StyleProp[String] with s.BackgroundRepeat = backgroundRepeatStyle("background-repeat")
 
 
   /**
@@ -505,7 +646,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border border @ MDN]]
     */
-  lazy val border: StyleProp[String] = stringStyle("border")
+  lazy val border: StyleProp[String] with s.None[String] = noneStyle("border")
 
 
   /**
@@ -515,7 +656,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-top border-top @ MDN]]
     */
-  lazy val borderTop: StyleProp[String] = stringStyle("border-top")
+  lazy val borderTop: StyleProp[String] with s.None[String] = noneStyle("border-top")
 
 
   /**
@@ -525,7 +666,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-right border-right @ MDN]]
     */
-  lazy val borderRight: StyleProp[String] = stringStyle("border-right")
+  lazy val borderRight: StyleProp[String] with s.None[String] = noneStyle("border-right")
 
 
   /**
@@ -535,7 +676,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-bottom border-bottom @ MDN]]
     */
-  lazy val borderBottom: StyleProp[String] = stringStyle("border-bottom")
+  lazy val borderBottom: StyleProp[String] with s.None[String] = noneStyle("border-bottom")
 
 
   /**
@@ -545,7 +686,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-left border-left @ MDN]]
     */
-  lazy val borderLeft: StyleProp[String] = stringStyle("border-left")
+  lazy val borderLeft: StyleProp[String] with s.None[String] = noneStyle("border-left")
 
 
   /**
@@ -596,7 +737,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-image border-image @ MDN]]
     */
-  lazy val borderImage: StyleProp[String] with u.Url[DSP] with u.Gradient[DSP] = imageStyle("border-image")
+  lazy val borderImage: StyleProp[String] with s.None[String] with u.Url[DSP] with u.Gradient[DSP] = imageNoneStyle("border-image")
 
 
   /**
@@ -605,7 +746,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-style border-style @ MDN]]
     */
-  lazy val borderStyle: StyleProp[String] with s.Line = lineStyle("border-style")
+  lazy val borderStyle: StyleProp[String] with s.BorderLine = borderLineStyle("border-style")
 
 
   /**
@@ -613,7 +754,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-top-style border-top-style @ MDN]]
     */
-  lazy val borderTopStyle: StyleProp[String] with s.Line = lineStyle("border-top-style")
+  lazy val borderTopStyle: StyleProp[String] with s.BorderLine = borderLineStyle("border-top-style")
 
 
   /**
@@ -621,7 +762,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-right-style border-right-style @ MDN]]
     */
-  lazy val borderRightStyle: StyleProp[String] with s.Line = lineStyle("border-right-style")
+  lazy val borderRightStyle: StyleProp[String] with s.BorderLine = borderLineStyle("border-right-style")
 
 
   /**
@@ -629,7 +770,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-bottom-style border-bottom-style @ MDN]]
     */
-  lazy val borderBottomStyle: StyleProp[String] with s.Line = lineStyle("border-bottom-style")
+  lazy val borderBottomStyle: StyleProp[String] with s.BorderLine = borderLineStyle("border-bottom-style")
 
 
   /**
@@ -637,7 +778,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-left-style border-left-style @ MDN]]
     */
-  lazy val borderLeftStyle: StyleProp[String] with s.Line = lineStyle("border-left-style")
+  lazy val borderLeftStyle: StyleProp[String] with s.BorderLine = borderLineStyle("border-left-style")
 
 
   /**
@@ -646,7 +787,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-width border-width @ MDN]]
     */
-  lazy val borderWidth: StyleProp[String] with u.Length[DSP] = lengthStyle("border-width")
+  lazy val borderWidth: StyleProp[String] with s.LineWidth = lineWidthStyle("border-width")
 
 
   /**
@@ -654,7 +795,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-top-width border-top-width @ MDN]]
     */
-  lazy val borderTopWidth: StyleProp[String] with u.Length[DSP] = lengthStyle("border-top-width")
+  lazy val borderTopWidth: StyleProp[String] with s.LineWidth = lineWidthStyle("border-top-width")
 
 
   /**
@@ -662,7 +803,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-right-width border-right-width @ MDN]]
     */
-  lazy val borderRightWidth: StyleProp[String] with u.Length[DSP] = lengthStyle("border-right-width")
+  lazy val borderRightWidth: StyleProp[String] with s.LineWidth = lineWidthStyle("border-right-width")
 
 
   /**
@@ -670,7 +811,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-bottom-width border-bottom-width @ MDN]]
     */
-  lazy val borderBottomWidth: StyleProp[String] with u.Length[DSP] = lengthStyle("border-bottom-width")
+  lazy val borderBottomWidth: StyleProp[String] with s.LineWidth = lineWidthStyle("border-bottom-width")
 
 
   /**
@@ -678,7 +819,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/border-left-width border-left-width @ MDN]]
     */
-  lazy val borderLeftWidth: StyleProp[String] with u.Length[DSP] = lengthStyle("border-left-width")
+  lazy val borderLeftWidth: StyleProp[String] with s.LineWidth = lineWidthStyle("border-left-width")
 
 
   /**
@@ -784,7 +925,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/box-shadow box-shadow @ MDN]]
     */
-  lazy val boxShadow: StyleProp[String] = stringStyle("box-shadow")
+  lazy val boxShadow: StyleProp[String] with s.None[String] = noneStyle("box-shadow")
 
 
   /**
@@ -804,7 +945,16 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/caption-side caption-side @ MDN]]
     */
-  lazy val captionSide: StyleProp[String] = stringStyle("caption-side")
+  lazy val captionSide: StyleProp[String] with s.CaptionSide = captionSideStyle("caption-side")
+
+
+  /**
+    * The caret-color CSS property sets the color of the insertion caret, the
+    * visible marker where the next character typed will be inserted.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/caret-color caret-color @ MDN]]
+    */
+  lazy val caretColor: StyleProp[String] with s.Color with s.Auto[String] with u.Color[SSS] = colorAutoStyle("caret-color")
 
 
   /**
@@ -863,7 +1013,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/column-fill column-fill @ MDN]]
     */
-  lazy val columnFill: StyleProp[String] = stringStyle("column-fill")
+  lazy val columnFill: StyleProp[String] with s.ColumnFill = columnFillStyle("column-fill")
 
 
   /**
@@ -872,7 +1022,7 @@ trait StyleProps {
     *  - [[https://developer.mozilla.org/en-US/docs/Web/CSS/column-gap column-gap @ MDN]]
     *  - [[https://css-tricks.com/snippets/css/a-guide-to-flexbox/#aa-gap-row-gap-column-gap Guide to Flexbox @ CSS-Tricks]]
     */
-  lazy val columnGap: StyleProp[String] with u.Length[DSP] = lengthStyle("column-gap")
+  lazy val columnGap: StyleProp[String] with s.Normal[String] with u.Length[DSP] = lengthNormalStyle("column-gap")
 
 
   /**
@@ -882,7 +1032,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/column-span column-span @ MDN]]
     */
-  lazy val columnSpan: StyleProp[Int | String] = intStyle("column-span")
+  lazy val columnSpan: StyleProp[Int | String] with s.ColumnSpan[Int | String] = columnSpanStyle("column-span")
 
 
   /**
@@ -925,7 +1075,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/column-rule-width column-rule-width @ MDN]]
     */
-  lazy val columnRuleWidth: StyleProp[String] with u.Length[DSP] = lengthStyle("column-rule-width")
+  lazy val columnRuleWidth: StyleProp[String] with s.LineWidth = lineWidthStyle("column-rule-width")
 
 
   /**
@@ -934,7 +1084,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/column-rule-style column-rule-style @ MDN]]
     */
-  lazy val columnRuleStyle: StyleProp[String] with s.Line = lineStyle("column-rule-style")
+  lazy val columnRuleStyle: StyleProp[String] with s.BorderLine = borderLineStyle("column-rule-style")
 
 
   /**
@@ -944,7 +1094,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/content content @ MDN]]
     */
-  lazy val contentCss: StyleProp[String] with s.None[String] with u.Url[DSP] = urlNoneStyle("content")
+  lazy val contentCss: StyleProp[String] with s.None[String] with s.Normal[String] with u.Url[DSP] = urlNoneStyle("content")
 
 
   /**
@@ -1061,6 +1211,19 @@ trait StyleProps {
 
 
   /**
+    * The filter CSS property applies graphical effects like blur or color shift
+    * to an element. Filters are commonly used to adjust the rendering of images,
+    * backgrounds, and borders.
+    *
+    * Value: none, or a space-separated list of filter functions,
+    * e.g. "blur(4px) grayscale(50%)".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/filter filter @ MDN]]
+    */
+  lazy val filterCss: StyleProp[String] with s.None[String] = noneStyle("filter")
+
+
+  /**
     * The flex CSS property is a shorthand property specifying the ability of a
     * flex item to alter its dimensions to fill available space. Flex items can
     * be stretched to use available space proportional to their flex grow factor
@@ -1069,7 +1232,7 @@ trait StyleProps {
     *  - [[https://developer.mozilla.org/en-US/docs/Web/CSS/flex flex @ MDN]]
     *  - [[https://css-tricks.com/snippets/css/a-guide-to-flexbox/ Guide to Flexbox @ CSS-Tricks]]
     */
-  lazy val flex: StyleProp[String] = stringStyle("flex")
+  lazy val flex: StyleProp[String] with s.None[String] = noneStyle("flex")
 
 
   /**
@@ -1080,7 +1243,7 @@ trait StyleProps {
     *  - [[https://developer.mozilla.org/en-US/docs/Web/CSS/flex-basis flex-basis @ MDN]]
     *  - [[https://css-tricks.com/snippets/css/a-guide-to-flexbox/ Guide to Flexbox @ CSS-Tricks]]
     */
-  lazy val flexBasis: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("flex-basis")
+  lazy val flexBasis: StyleProp[String] with s.MinMaxLength with s.Auto[String] = minMaxLengthAutoStyle("flex-basis")
 
 
   /**
@@ -1163,7 +1326,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/font-family font-family @ MDN]]
     */
-  lazy val fontFamily: StyleProp[String] = stringStyle("font-family")
+  lazy val fontFamily: StyleProp[String] with s.FontFamily = fontFamilyStyle("font-family")
 
 
   /**
@@ -1226,7 +1389,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/font-weight font-weight @ MDN]]
     */
-  lazy val fontWeight: StyleProp[String] with s.FontWeight = fontWeightStyle("font-weight")
+  lazy val fontWeight: StyleProp[Int | String] with s.FontWeight[Int | String] = fontWeightStyle("font-weight")
 
 
   /**
@@ -1236,7 +1399,154 @@ trait StyleProps {
     *  - [[https://developer.mozilla.org/en-US/docs/Web/CSS/gap gap @ MDN]]
     *  - [[https://css-tricks.com/snippets/css/a-guide-to-flexbox/#aa-gap-row-gap-column-gap Guide to Flexbox @ CSS-Tricks]]
     */
-  lazy val gap: StyleProp[String] with u.Length[DSP] = lengthStyle("gap")
+  lazy val gap: StyleProp[String] with s.Normal[String] with u.Length[DSP] = lengthNormalStyle("gap")
+
+
+  /**
+    * The grid CSS shorthand property sets all of the explicit and implicit grid
+    * properties in one declaration: grid-template-rows, grid-template-columns,
+    * grid-template-areas, grid-auto-rows, grid-auto-columns and grid-auto-flow.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid grid @ MDN]]
+    */
+  lazy val grid: StyleProp[String] with s.None[String] = noneStyle("grid")
+
+
+  /**
+    * The grid-area CSS shorthand property sets a grid item's position and size: either
+    * the name of an area from grid-template-areas, e.g. "main", or up to four grid lines:
+    * "row-start / column-start / row-end / column-end".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-area grid-area @ MDN]]
+    */
+  lazy val gridArea: StyleProp[Int | String] with s.Auto[Int | String] with u.GridLine[DSP] = gridLineStyle("grid-area")
+
+
+  /**
+    * The grid-auto-columns CSS property sets the size of implicitly created grid
+    * columns, i.e. those not defined by grid-template-columns. Accepts one or more
+    * track sizes, e.g. "100px" or "minmax(100px, auto)".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-auto-columns grid-auto-columns @ MDN]]
+    */
+  lazy val gridAutoColumns: StyleProp[String] with s.GridTrackSize = gridTrackSizeStyle("grid-auto-columns")
+
+
+  /**
+    * The grid-auto-flow CSS property sets how grid items that aren't explicitly placed
+    * flow into the grid: row by row or column by column, and whether to fill earlier
+    * holes in the grid with later items.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-auto-flow grid-auto-flow @ MDN]]
+    */
+  lazy val gridAutoFlow: StyleProp[String] with s.GridAutoFlow = gridAutoFlowStyle("grid-auto-flow")
+
+
+  /**
+    * The grid-auto-rows CSS property sets the size of implicitly created grid rows,
+    * i.e. those not defined by grid-template-rows. Accepts one or more track sizes,
+    * e.g. "100px" or "minmax(100px, auto)".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-auto-rows grid-auto-rows @ MDN]]
+    */
+  lazy val gridAutoRows: StyleProp[String] with s.GridTrackSize = gridTrackSizeStyle("grid-auto-rows")
+
+
+  /**
+    * The grid-column CSS shorthand property sets a grid item's start and end column
+    * lines, e.g. 2, "1 / 3", "span 2", or "1 / -1" to span all columns.
+    *
+    * Shorthand for grid-column-start and grid-column-end.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-column grid-column @ MDN]]
+    */
+  lazy val gridColumn: StyleProp[Int | String] with s.Auto[Int | String] with u.GridLine[DSP] = gridLineStyle("grid-column")
+
+
+  /**
+    * The grid-column-end CSS property sets the column line where a grid item ends,
+    * e.g. 3, -1 for the last line, or "span 2".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-column-end grid-column-end @ MDN]]
+    */
+  lazy val gridColumnEnd: StyleProp[Int | String] with s.Auto[Int | String] with u.GridLine[DSP] = gridLineStyle("grid-column-end")
+
+
+  /**
+    * The grid-column-start CSS property sets the column line where a grid item starts,
+    * e.g. 2, -2 for the second to last line, or "span 2".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-column-start grid-column-start @ MDN]]
+    */
+  lazy val gridColumnStart: StyleProp[Int | String] with s.Auto[Int | String] with u.GridLine[DSP] = gridLineStyle("grid-column-start")
+
+
+  /**
+    * The grid-row CSS shorthand property sets a grid item's start and end row lines,
+    * e.g. 2, "1 / 3", "span 2", or "1 / -1" to span all rows.
+    *
+    * Shorthand for grid-row-start and grid-row-end.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-row grid-row @ MDN]]
+    */
+  lazy val gridRow: StyleProp[Int | String] with s.Auto[Int | String] with u.GridLine[DSP] = gridLineStyle("grid-row")
+
+
+  /**
+    * The grid-row-end CSS property sets the row line where a grid item ends,
+    * e.g. 3, -1 for the last line, or "span 2".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-row-end grid-row-end @ MDN]]
+    */
+  lazy val gridRowEnd: StyleProp[Int | String] with s.Auto[Int | String] with u.GridLine[DSP] = gridLineStyle("grid-row-end")
+
+
+  /**
+    * The grid-row-start CSS property sets the row line where a grid item starts,
+    * e.g. 2, -2 for the second to last line, or "span 2".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-row-start grid-row-start @ MDN]]
+    */
+  lazy val gridRowStart: StyleProp[Int | String] with s.Auto[Int | String] with u.GridLine[DSP] = gridLineStyle("grid-row-start")
+
+
+  /**
+    * The grid-template CSS shorthand property sets grid-template-rows,
+    * grid-template-columns and grid-template-areas, e.g. "auto 1fr / 200px 1fr"
+    * for rows, then columns.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-template grid-template @ MDN]]
+    */
+  lazy val gridTemplate: StyleProp[String] with s.None[String] = noneStyle("grid-template")
+
+
+  /**
+    * The grid-template-areas CSS property names areas of the grid, so that grid items
+    * can be placed into them with grid-area. The value is one quoted string per row,
+    * with one name per column, e.g. `"head head" "nav main"`. `.` marks an empty
+    * cell. In Scala, a multi-line string with one row per line is easiest to read.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-template-areas grid-template-areas @ MDN]]
+    */
+  lazy val gridTemplateAreas: StyleProp[String] with s.None[String] = noneStyle("grid-template-areas")
+
+
+  /**
+    * The grid-template-columns CSS property defines the columns of a grid, as a list
+    * of track sizes, e.g. "200px 1fr" or "repeat(auto-fill, minmax(10rem, 1fr))".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-template-columns grid-template-columns @ MDN]]
+    */
+  lazy val gridTemplateColumns: StyleProp[String] with s.GridTemplate = gridTemplateStyle("grid-template-columns")
+
+
+  /**
+    * The grid-template-rows CSS property defines the rows of a grid, as a list of
+    * track sizes, e.g. "auto 1fr auto" or "repeat(3, 100px)".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/grid-template-rows grid-template-rows @ MDN]]
+    */
+  lazy val gridTemplateRows: StyleProp[String] with s.GridTemplate = gridTemplateStyle("grid-template-rows")
 
 
   /**
@@ -1248,7 +1558,73 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/height height @ MDN]]
     */
-  lazy val height: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("height")
+  lazy val height: StyleProp[String] with s.MinMaxLength with s.Auto[String] = minMaxLengthAutoStyle("height")
+
+
+  /**
+    * The inset CSS property is a shorthand that corresponds to the top, right,
+    * bottom, and/or left properties. It has the same multi-value syntax as the
+    * margin shorthand.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/inset inset @ MDN]]
+    */
+  lazy val inset: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("inset")
+
+
+  /**
+    * The inset-block CSS property defines the logical block start and end offsets
+    * of an element, which map to physical offsets depending on the element's
+    * writing mode, directionality, and text orientation.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/inset-block inset-block @ MDN]]
+    */
+  lazy val insetBlock: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("inset-block")
+
+
+  /**
+    * The inset-block-start CSS property defines the logical block start offset
+    * of an element. It corresponds to top in horizontal-tb writing mode.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/inset-block-start inset-block-start @ MDN]]
+    */
+  lazy val insetBlockStart: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("inset-block-start")
+
+
+  /**
+    * The inset-block-end CSS property defines the logical block end offset
+    * of an element. It corresponds to bottom in horizontal-tb writing mode.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/inset-block-end inset-block-end @ MDN]]
+    */
+  lazy val insetBlockEnd: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("inset-block-end")
+
+
+  /**
+    * The inset-inline CSS property defines the logical inline start and end
+    * offsets of an element, which map to physical offsets depending on the
+    * element's writing mode, directionality, and text orientation.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/inset-inline inset-inline @ MDN]]
+    */
+  lazy val insetInline: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("inset-inline")
+
+
+  /**
+    * The inset-inline-start CSS property defines the logical inline start offset
+    * of an element. It corresponds to left in horizontal-tb ltr writing mode.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/inset-inline-start inset-inline-start @ MDN]]
+    */
+  lazy val insetInlineStart: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("inset-inline-start")
+
+
+  /**
+    * The inset-inline-end CSS property defines the logical inline end offset
+    * of an element. It corresponds to right in horizontal-tb ltr writing mode.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/inset-inline-end inset-inline-end @ MDN]]
+    */
+  lazy val insetInlineEnd: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("inset-inline-end")
 
 
   /**
@@ -1259,7 +1635,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/isolation isolation @ MDN]]
     */
-  lazy val isolation: StyleProp[String] with s.Auto[String] = autoStyle("isolation")
+  lazy val isolation: StyleProp[String] with s.Isolation = isolationStyle("isolation")
 
 
   /**
@@ -1274,6 +1650,26 @@ trait StyleProps {
     *  - [[https://css-tricks.com/snippets/css/a-guide-to-flexbox/ Guide to Flexbox @ CSS-Tricks]]
     */
   lazy val justifyContent: StyleProp[String] with s.JustifyContent = justifyContentStyle("justify-content")
+
+
+  /**
+    * The CSS justify-items property sets the default justify-self for all of the
+    * element's items, aligning each item inside its alignment container, e.g. its
+    * grid area, along the inline (row) axis. It has no effect in flex layout.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/justify-items justify-items @ MDN]]
+    */
+  lazy val justifyItems: StyleProp[String] with s.JustifyItems = justifyItemsStyle("justify-items")
+
+
+  /**
+    * The CSS justify-self property sets how an item is aligned inside its alignment
+    * container, e.g. its grid area, along the inline (row) axis, overriding the
+    * parent's justify-items. It has no effect on flex items.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/justify-self justify-self @ MDN]]
+    */
+  lazy val justifySelf: StyleProp[String] with s.JustifySelf with s.Auto[String] = justifySelfAutoStyle("justify-self")
 
 
   /**
@@ -1294,7 +1690,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/letter-spacing letter-spacing @ MDN]]
     */
-  lazy val letterSpacing: StyleProp[String] with s.Normal[String] = normalStyle("letter-spacing")
+  lazy val letterSpacing: StyleProp[String] with s.Normal[String] with u.Length[DSP] = lengthNormalStyle("letter-spacing")
 
 
   /**
@@ -1309,7 +1705,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/line-height line-height @ MDN]]
     */
-  lazy val lineHeight: StyleProp[String] with s.Normal[String] with u.Length[DSP] = lengthNormalStyle("line-height")
+  lazy val lineHeight: StyleProp[Double | String] with s.Normal[Double | String] with u.Length[DSP] = lineHeightStyle("line-height")
 
 
   /**
@@ -1421,7 +1817,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/mask-position mask-position @ MDN]]
     */
-  lazy val maskPosition: StyleProp[String] = stringStyle("mask-position")
+  lazy val maskPosition: StyleProp[String] with s.BackgroundPosition = backgroundPositionStyle("mask-position")
 
 
   /**
@@ -1431,7 +1827,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/mask-repeat mask-repeat @ MDN]]
     */
-  lazy val maskRepeat: StyleProp[String] = stringStyle("mask-repeat")
+  lazy val maskRepeat: StyleProp[String] with s.BackgroundRepeat = backgroundRepeatStyle("mask-repeat")
 
 
   /**
@@ -1453,7 +1849,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/max-height max-height @ MDN]]
     */
-  lazy val maxHeight: StyleProp[String] with s.MinMaxLength with s.None[String] = maxLengthStyle("max-height")
+  lazy val maxHeight: StyleProp[String] with s.MinMaxLength with s.None[String] = minMaxLengthNoneStyle("max-height")
 
 
   /**
@@ -1465,7 +1861,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/max-width max-width @ MDN]]
     */
-  lazy val maxWidth: StyleProp[String] with s.MinMaxLength with s.None[String] = maxLengthStyle("max-width")
+  lazy val maxWidth: StyleProp[String] with s.MinMaxLength with s.None[String] = minMaxLengthNoneStyle("max-width")
 
 
   /**
@@ -1477,7 +1873,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/min-height min-height @ MDN]]
     */
-  lazy val minHeight: StyleProp[String] with s.MinMaxLength with s.Auto[String] = minLengthStyle("min-height")
+  lazy val minHeight: StyleProp[String] with s.MinMaxLength with s.Auto[String] = minMaxLengthAutoStyle("min-height")
 
 
   /**
@@ -1489,7 +1885,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/min-width min-width @ MDN]]
     */
-  lazy val minWidth: StyleProp[String] with s.MinMaxLength with s.Auto[String] = minLengthStyle("min-width")
+  lazy val minWidth: StyleProp[String] with s.MinMaxLength with s.Auto[String] = minMaxLengthAutoStyle("min-width")
 
 
   /**
@@ -1499,6 +1895,24 @@ trait StyleProps {
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/mix-blend-mode mix-blend-mode @ MDN]]
     */
   lazy val mixBlendMode: StyleProp[String] with s.MixBlendMode = mixBlendModeStyle("mix-blend-mode")
+
+
+  /**
+    * The object-fit CSS property sets how the content of a replaced element,
+    * such as an <img> or <video>, should be resized to fit its container.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/object-fit object-fit @ MDN]]
+    */
+  lazy val objectFit: StyleProp[String] with s.ObjectFit = objectFitStyle("object-fit")
+
+
+  /**
+    * The object-position CSS property specifies the alignment of the selected
+    * replaced element's contents within the element's box.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/object-position object-position @ MDN]]
+    */
+  lazy val objectPosition: StyleProp[String] with s.BackgroundPosition = backgroundPositionStyle("object-position")
 
 
   /**
@@ -1519,6 +1933,21 @@ trait StyleProps {
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/opacity opacity @ MDN]]
     */
   lazy val opacity: StyleProp[Double | String] = doubleStyle("opacity")
+
+
+  /**
+    * The order CSS property sets the order to lay out an item in a flex or grid
+    * container. Items in a container are sorted by ascending order value and
+    * then by their source code order. Items not given an explicit order value
+    * are assigned the default value of 0.
+    *
+    * Note: it only affects visual order, not the order of keyboard navigation
+    * or screen readers.
+    *
+    *  - [[https://developer.mozilla.org/en-US/docs/Web/CSS/order order @ MDN]]
+    *  - [[https://css-tricks.com/snippets/css/a-guide-to-flexbox/ Guide to Flexbox @ CSS-Tricks]]
+    */
+  lazy val orderCss: StyleProp[Int | String] = intStyle("order")
 
 
   /**
@@ -1543,7 +1972,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/outline outline @ MDN]]
     */
-  lazy val outline: StyleProp[String] = stringStyle("outline")
+  lazy val outline: StyleProp[String] with s.None[String] = noneStyle("outline")
 
 
   /**
@@ -1553,7 +1982,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/outline-style outline-style @ MDN]]
     */
-  lazy val outlineStyle: StyleProp[String] with s.Line = lineStyle("outline-style")
+  lazy val outlineStyle: StyleProp[String] with s.Line with s.Auto[String] = lineAutoStyle("outline-style")
 
 
   /**
@@ -1563,7 +1992,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/outline-width outline-width @ MDN]]
     */
-  lazy val outlineWidth: StyleProp[String] with u.Length[DSP] = lengthStyle("outline-width")
+  lazy val outlineWidth: StyleProp[String] with s.LineWidth = lineWidthStyle("outline-width")
 
 
   /**
@@ -1574,6 +2003,15 @@ trait StyleProps {
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/outline-color outline-color @ MDN]]
     */
   lazy val outlineColor: StyleProp[String] with s.Color with u.Color[SSS] = colorStyle("outline-color")
+
+
+  /**
+    * The outline-offset CSS property sets the amount of space between an outline
+    * and the edge or border of an element.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/outline-offset outline-offset @ MDN]]
+    */
+  lazy val outlineOffset: StyleProp[String] with u.Length[DSP] = lengthStyle("outline-offset")
 
 
   /**
@@ -1618,6 +2056,47 @@ trait StyleProps {
 
 
   lazy val wordWrap: StyleProp[String] with s.OverflowWrap = overflowWrap
+
+
+  /**
+    * The overscroll-behavior CSS property sets what a browser does when
+    * reaching the boundary of a scrolling area, e.g. whether scrolling chains
+    * to the parent page. Shorthand for overscroll-behavior-x and
+    * overscroll-behavior-y.
+    *
+    * Note: in Safari, this has no effect on scroll containers that have no
+    * scrollable overflow, so it can't reliably prevent scroll chaining from
+    * e.g. modals whose content fits.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior overscroll-behavior @ MDN]]
+    */
+  lazy val overscrollBehavior: StyleProp[String] with s.OverscrollBehavior = overscrollBehaviorStyle("overscroll-behavior")
+
+
+  /**
+    * The overscroll-behavior-x CSS property sets what a browser does when reaching
+    * the horizontal boundary of a scrolling area.
+    *
+    * Note: in Safari, this has no effect on scroll containers that have no
+    * scrollable overflow, so it can't reliably prevent scroll chaining from
+    * e.g. modals whose content fits.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior-x overscroll-behavior-x @ MDN]]
+    */
+  lazy val overscrollBehaviorX: StyleProp[String] with s.OverscrollBehavior = overscrollBehaviorStyle("overscroll-behavior-x")
+
+
+  /**
+    * The overscroll-behavior-y CSS property sets what a browser does when reaching
+    * the vertical boundary of a scrolling area.
+    *
+    * Note: in Safari, this has no effect on scroll containers that have no
+    * scrollable overflow, so it can't reliably prevent scroll chaining from
+    * e.g. modals whose content fits.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/overscroll-behavior-y overscroll-behavior-y @ MDN]]
+    */
+  lazy val overscrollBehaviorY: StyleProp[String] with s.OverscrollBehavior = overscrollBehaviorStyle("overscroll-behavior-y")
 
 
   /**
@@ -1707,6 +2186,18 @@ trait StyleProps {
 
 
   /**
+    * The paint-order CSS property sets the order in which the fill, stroke, and
+    * markers of SVG shapes and text are painted. Also applies to HTML text,
+    * e.g. to draw a -webkit-text-stroke outline behind the text.
+    *
+    * Accepts normal, or up to three of fill, stroke, markers, e.g. "stroke fill".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/paint-order paint-order @ MDN]]
+    */
+  lazy val paintOrder: StyleProp[String] with s.PaintOrder = paintOrderStyle("paint-order")
+
+
+  /**
     * The perspective CSS property determines the distance between the z=0 plane
     * and the user in order to give to the 3D-positioned element some perspective.
     * Each 3D element with z>0 becomes larger; each 3D-element with z<0 becomes
@@ -1715,7 +2206,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/perspective perspective @ MDN]]
     */
-  lazy val perspective: StyleProp[String] with s.None[String] = noneStyle("perspective")
+  lazy val perspective: StyleProp[String] with s.None[String] with u.Length[DSP] = lengthNoneStyle("perspective")
 
 
   /**
@@ -1724,7 +2215,37 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/perspective-origin perspective-origin @ MDN]]
     */
-  lazy val perspectiveOrigin: StyleProp[String] = stringStyle("perspective-origin")
+  lazy val perspectiveOrigin: StyleProp[String] with s.BackgroundPosition = backgroundPositionStyle("perspective-origin")
+
+
+  /**
+    * The place-content CSS shorthand property sets align-content and justify-content.
+    * One value sets both, two values are align-content, then justify-content,
+    * e.g. "center space-between".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/place-content place-content @ MDN]]
+    */
+  lazy val placeContent: StyleProp[String] with s.AlignContent = alignContentStyle("place-content")
+
+
+  /**
+    * The place-items CSS shorthand property sets align-items and justify-items.
+    * One value sets both, two values are align-items, then justify-items,
+    * e.g. "center start".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/place-items place-items @ MDN]]
+    */
+  lazy val placeItems: StyleProp[String] with s.FlexPosition = flexPositionStyle("place-items")
+
+
+  /**
+    * The place-self CSS shorthand property sets align-self and justify-self.
+    * One value sets both, two values are align-self, then justify-self,
+    * e.g. "center start".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/place-self place-self @ MDN]]
+    */
+  lazy val placeSelf: StyleProp[String] with s.FlexPosition with s.Auto[String] = flexPositionAutoStyle("place-self")
 
 
   /**
@@ -1767,7 +2288,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/resize resize @ MDN]]
     */
-  lazy val resize: StyleProp[String] = stringStyle("resize")
+  lazy val resize: StyleProp[String] with s.Resize = resizeStyle("resize")
 
 
   /**
@@ -1792,11 +2313,38 @@ trait StyleProps {
 
 
   /**
-    * The scroll-margin-top property defines the top margin of the scroll snap
-    * area that is used for snapping this box to the snapport. The scroll snap
-    * area is determined by taking the transformed border box, finding its
-    * rectangular bounding box (axis-aligned in the scroll container's coordinate
-    * space), then adding the specified outsets.
+    * The row-gap CSS property sets the size of the gap (gutter) between an element's rows.
+    *
+    *  - [[https://developer.mozilla.org/en-US/docs/Web/CSS/row-gap row-gap @ MDN]]
+    *  - [[https://css-tricks.com/snippets/css/a-guide-to-flexbox/#aa-gap-row-gap-column-gap Guide to Flexbox @ CSS-Tricks]]
+    */
+  lazy val rowGap: StyleProp[String] with s.Normal[String] with u.Length[DSP] = lengthNormalStyle("row-gap")
+
+
+  /**
+    * The scroll-behavior CSS property sets the behavior for a scrolling box
+    * when scrolling is triggered by navigation or CSSOM scrolling APIs.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-behavior scroll-behavior @ MDN]]
+    */
+  lazy val scrollBehavior: StyleProp[String] with s.ScrollBehavior = scrollBehaviorStyle("scroll-behavior")
+
+
+  /**
+    * The scroll-margin CSS property is a shorthand that sets the scroll margin on all
+    * sides at once.
+    *
+    * Scroll margin is an outset of the scroll snap area, used when snapping this
+    * box into view, or scrolling it into view, e.g. with an anchor link.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-margin scroll-margin @ MDN]]
+    */
+  lazy val scrollMargin: StyleProp[String] with u.Length[DSP] = lengthStyle("scroll-margin")
+
+
+  /**
+    * The scroll-margin-top CSS property sets the scroll margin on the top
+    * side.
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-margin-top scroll-margin-top @ MDN]]
     */
@@ -1804,12 +2352,126 @@ trait StyleProps {
 
 
   /**
-    * The row-gap CSS property sets the size of the gap (gutter) between an element's rows.
+    * The scroll-margin-right CSS property sets the scroll margin on the right
+    * side.
     *
-    *  - [[https://developer.mozilla.org/en-US/docs/Web/CSS/row-gap row-gap @ MDN]]
-    *  - [[https://css-tricks.com/snippets/css/a-guide-to-flexbox/#aa-gap-row-gap-column-gap Guide to Flexbox @ CSS-Tricks]]
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-margin-right scroll-margin-right @ MDN]]
     */
-  lazy val rowGap: StyleProp[String] with u.Length[DSP] = lengthStyle("row-gap")
+  lazy val scrollMarginRight: StyleProp[String] with u.Length[DSP] = lengthStyle("scroll-margin-right")
+
+
+  /**
+    * The scroll-margin-bottom CSS property sets the scroll margin on the bottom
+    * side.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-margin-bottom scroll-margin-bottom @ MDN]]
+    */
+  lazy val scrollMarginBottom: StyleProp[String] with u.Length[DSP] = lengthStyle("scroll-margin-bottom")
+
+
+  /**
+    * The scroll-margin-left CSS property sets the scroll margin on the left
+    * side.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-margin-left scroll-margin-left @ MDN]]
+    */
+  lazy val scrollMarginLeft: StyleProp[String] with u.Length[DSP] = lengthStyle("scroll-margin-left")
+
+
+  /**
+    * The scroll-padding CSS property is a shorthand that sets the scroll padding on all
+    * sides at once.
+    *
+    * Scroll padding is an inset of the scroll container's snapport, e.g. to keep
+    * content from snapping or scrolling under a sticky header.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-padding scroll-padding @ MDN]]
+    */
+  lazy val scrollPadding: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("scroll-padding")
+
+
+  /**
+    * The scroll-padding-top CSS property sets the scroll padding on the top
+    * side.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-padding-top scroll-padding-top @ MDN]]
+    */
+  lazy val scrollPaddingTop: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("scroll-padding-top")
+
+
+  /**
+    * The scroll-padding-right CSS property sets the scroll padding on the right
+    * side.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-padding-right scroll-padding-right @ MDN]]
+    */
+  lazy val scrollPaddingRight: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("scroll-padding-right")
+
+
+  /**
+    * The scroll-padding-bottom CSS property sets the scroll padding on the bottom
+    * side.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-padding-bottom scroll-padding-bottom @ MDN]]
+    */
+  lazy val scrollPaddingBottom: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("scroll-padding-bottom")
+
+
+  /**
+    * The scroll-padding-left CSS property sets the scroll padding on the left
+    * side.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-padding-left scroll-padding-left @ MDN]]
+    */
+  lazy val scrollPaddingLeft: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("scroll-padding-left")
+
+
+  /**
+    * The scroll-snap-align CSS property specifies the box's snap position as an
+    * alignment of its snap area within its snap container's snapport.
+    *
+    * Accepts one or two (block and inline axis) keywords, e.g. "start center".
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-snap-align scroll-snap-align @ MDN]]
+    */
+  lazy val scrollSnapAlign: StyleProp[String] with s.ScrollSnapAlign = scrollSnapAlignStyle("scroll-snap-align")
+
+
+  /**
+    * The scroll-snap-stop CSS property defines whether or not the scroll
+    * container is allowed to "pass over" possible snap positions.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-snap-stop scroll-snap-stop @ MDN]]
+    */
+  lazy val scrollSnapStop: StyleProp[String] with s.ScrollSnapStop = scrollSnapStopStyle("scroll-snap-stop")
+
+
+  /**
+    * The scroll-snap-type CSS property is set on a scroll container, and sets
+    * how strictly snap points are enforced, and on which axis.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scroll-snap-type scroll-snap-type @ MDN]]
+    */
+  lazy val scrollSnapType: StyleProp[String] with s.ScrollSnapType = scrollSnapTypeStyle("scroll-snap-type")
+
+
+  /**
+    * The scrollbar-gutter CSS property allows authors to reserve space for the
+    * scrollbar, preventing unwanted layout changes as the content grows while
+    * also avoiding unnecessary visuals when scrolling isn't needed.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scrollbar-gutter scrollbar-gutter @ MDN]]
+    */
+  lazy val scrollbarGutter: StyleProp[String] with s.ScrollbarGutter = scrollbarGutterStyle("scrollbar-gutter")
+
+
+  /**
+    * The scrollbar-width CSS property sets the maximum thickness of an element's
+    * scrollbars when they are shown.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/scrollbar-width scrollbar-width @ MDN]]
+    */
+  lazy val scrollbarWidth: StyleProp[String] with s.ScrollbarWidth = scrollbarWidthStyle("scrollbar-width")
 
 
   /**
@@ -1846,7 +2508,44 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/text-decoration text-decoration @ MDN]]
     */
-  lazy val textDecoration: StyleProp[String] with s.TextDecoration = textDecorationStyle("text-decoration")
+  lazy val textDecoration: StyleProp[String] with s.TextDecoration = textDecorationLineStyle("text-decoration")
+
+
+  /**
+    * The text-decoration-color CSS property sets the color of decorations added
+    * to text by text-decoration-line.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/text-decoration-color text-decoration-color @ MDN]]
+    */
+  lazy val textDecorationColor: StyleProp[String] with s.Color with u.Color[SSS] = colorStyle("text-decoration-color")
+
+
+  /**
+    * The text-decoration-line CSS property sets the kind of decoration that is
+    * used on text in an element, such as an underline or overline.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/text-decoration-line text-decoration-line @ MDN]]
+    */
+  lazy val textDecorationLine: StyleProp[String] with s.TextDecoration = textDecorationLineStyle("text-decoration-line")
+
+
+  /**
+    * The text-decoration-style CSS property sets the style of the lines
+    * specified by text-decoration-line.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/text-decoration-style text-decoration-style @ MDN]]
+    */
+  lazy val textDecorationStyle: StyleProp[String] with s.TextDecorationStyle = textDecorationStyleStyle("text-decoration-style")
+
+
+  /**
+    * The text-decoration-thickness CSS property sets the stroke thickness of the
+    * decoration line that is used on text in an element, such as a line-through,
+    * underline, or overline.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/text-decoration-thickness text-decoration-thickness @ MDN]]
+    */
+  lazy val textDecorationThickness: StyleProp[String] with s.TextDecorationThickness = textDecorationThicknessStyle("text-decoration-thickness")
 
 
   /**
@@ -1857,7 +2556,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/text-indent text-indent @ MDN]]
     */
-  lazy val textIndent: StyleProp[String] = stringStyle("text-indent")
+  lazy val textIndent: StyleProp[String] with u.Length[DSP] = lengthStyle("text-indent")
 
 
   /**
@@ -1893,6 +2592,17 @@ trait StyleProps {
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/text-transform text-transform @ MDN]]
     */
   lazy val textTransform: StyleProp[String] with s.TextTransform = textTransformStyle("text-transform")
+
+
+  /**
+    * The text-underline-offset CSS property sets the offset distance of an
+    * underline text decoration line from its original position.
+    *
+    * It is not part of the text-decoration shorthand.
+    *
+    * [[https://developer.mozilla.org/en-US/docs/Web/CSS/text-underline-offset text-underline-offset @ MDN]]
+    */
+  lazy val textUnderlineOffset: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("text-underline-offset")
 
 
   /**
@@ -1938,7 +2648,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/transform transform @ MDN]]
     */
-  lazy val transform: StyleProp[String] = stringStyle("transform")
+  lazy val transform: StyleProp[String] with s.None[String] = noneStyle("transform")
 
 
   /**
@@ -1952,7 +2662,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/transform-origin transform-origin @ MDN]]
     */
-  lazy val transformOrigin: StyleProp[String] = stringStyle("transform-origin")
+  lazy val transformOrigin: StyleProp[String] with s.BackgroundPosition = backgroundPositionStyle("transform-origin")
 
 
   /**
@@ -1961,7 +2671,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/transform-style transform-style @ MDN]]
     */
-  lazy val transformStyle: StyleProp[String] = stringStyle("transform-style")
+  lazy val transformStyle: StyleProp[String] with s.TransformStyle = transformStyleStyle("transform-style")
 
 
   /**
@@ -2024,7 +2734,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/transition-timing-function transition-timing-function @ MDN]]
     */
-  lazy val transitionTimingFunction: StyleProp[String] = stringStyle("transition-timing-function")
+  lazy val transitionTimingFunction: StyleProp[String] with s.TimingFunction with u.TimingFunction[SSS] = timingFunctionStyle("transition-timing-function")
 
 
   /**
@@ -2088,7 +2798,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/width width @ MDN]]
     */
-  lazy val width: StyleProp[String] with s.Auto[String] with u.Length[DSP] = lengthAutoStyle("width")
+  lazy val width: StyleProp[String] with s.MinMaxLength with s.Auto[String] = minMaxLengthAutoStyle("width")
 
 
   /**
@@ -2131,7 +2841,7 @@ trait StyleProps {
     *
     * [[https://developer.mozilla.org/en-US/docs/Web/CSS/word-spacing word-spacing @ MDN]]
     */
-  lazy val wordSpacing: StyleProp[String] with s.Normal[String] = normalStyle("word-spacing")
+  lazy val wordSpacing: StyleProp[String] with s.Normal[String] with u.Length[DSP] = lengthNormalStyle("word-spacing")
 
 
   /**

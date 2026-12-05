@@ -100,7 +100,7 @@ class IntruderCallbackSpec extends UnitSpec {
       val err = intercept[Exception] {
         DomApi.untrackedNodeAlerts.unregister(callback)
       }
-      assert(err.getMessage.contains("not currently registered as `intruder` callback"))
+      assert(err.getMessage.contains("not currently registered as `untracked node` callback"))
     }
   }
 

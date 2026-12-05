@@ -41,4 +41,10 @@ trait WhiteSpace extends Normal[String] { this: StyleProp[String] =>
     */
   lazy val preLine: StyleSetter[String, String] = this := "pre-line"
 
+  /**
+    * Like `pre-wrap`, but preserved whitespace always takes up space, including
+    * at the end of lines, and lines can break after any preserved whitespace.
+    */
+  lazy val breakSpaces: StyleSetter[String, String] = this := "break-spaces"
+
 }

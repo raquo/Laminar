@@ -27,4 +27,10 @@ trait Overflow extends Auto[String] { this: StyleProp[String] =>
     */
   lazy val scroll: StyleSetter[String, String] = this := "scroll"
 
+  /**
+    * Like `hidden`, the content is clipped to the padding box, but scrolling is
+    * forbidden even programmatically, and no new formatting context is created.
+    */
+  lazy val clip: StyleSetter[String, String] = this := "clip"
+
 }

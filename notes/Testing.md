@@ -1,10 +1,6 @@
-# Writing tests (dynamic inserters & lifecycle)
+# Writing tests
 
 Conventions for tests in this suite.
-
-## Temporary notes (active now)
-- Don't write speculative tests. Add coverage for gaps identified in the plan
-  (`../test-review/REPORT.md`, `test-review/coverage-by-suite.md`).
 
 ## Framing
 

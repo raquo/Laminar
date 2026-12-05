@@ -42,7 +42,8 @@ trait DerivedStyleBuilder[DSP[_]] {
     * contained inside the function, it doesn't check that the value is valid CSS.
     *
     * We allow a conservative subset of CSS syntax: ASCII letters and digits, whitespace,
-    * `, . % # + - * / _`, and balanced parentheses. This rejects some valid but rare or
+    * `, . % # + - * / _`, balanced parentheses, and `[...]` containing only names, like
+    * the grid line names in `repeat(2, [col] 1fr)`. This rejects some valid but rare or
     * new syntax, e.g. strings, comments, escapes, non-ASCII names, and the `:;<>=` of
     * `if()` and typed `attr()`. Allowing exactly what can't end the function would need
     * a complex CSS tokenizer.
@@ -112,9 +113,21 @@ object DerivedStyleBuilder {
   private def calcValueError(exp: String): Option[String] = {
     var error: Option[String] = None
     var depth = 0
+    var inBrackets = false
     var i = 0
     while (error.isEmpty && i < exp.length) {
       exp.charAt(i) match {
+        // Only names are allowed inside `[...]`, so it can't hide or add parentheses.
+        case c if inBrackets =>
+          if (c == ']') {
+            inBrackets = false
+          } else if (!isAllowedLineNameChar(c)) {
+            error = Some(s"character `${showCharForMessage(c)}` is not allowed in `[...]`")
+          }
+        case '[' =>
+          inBrackets = true
+        case ']' =>
+          error = Some("unmatched `]`")
         case '(' =>
           depth += 1
           // An unquoted `url(` token ends at its first `)`, ignoring any `(` inside it,
@@ -139,11 +152,23 @@ object DerivedStyleBuilder {
       }
       i += 1
     }
-    if (error.isEmpty && depth > 0) {
+    if (error.isEmpty && inBrackets) {
+      Some("unclosed `[`")
+    } else if (error.isEmpty && depth > 0) {
       Some("unclosed `(`")
     } else {
       error
     }
+  }
+
+  /** Whether `encodeCalcValue` allows the character `c` inside `[...]`. Grid line names
+    * are identifiers, so this is a subset of identifier characters, plus whitespace.
+    */
+  private def isAllowedLineNameChar(c: Char): Boolean = {
+    (c >= 'a' && c <= 'z') ||
+      (c >= 'A' && c <= 'Z') ||
+      (c >= '0' && c <= '9') ||
+      " \t\n\r\f-_".indexOf(c.toInt) >= 0
   }
 
   /** Finds the characters that could end a CSS string early in `url("str")` */
