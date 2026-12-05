@@ -149,6 +149,9 @@ object SimpleKeySetter {
     el => DomApi.setDerivedStyle(el, key, null.asInstanceOf[ThisV])
   ) {
 
+    /** Throws if `key` rejects the value, e.g. a `DomError` of kind
+      * `InvalidStyleValue` for an invalid `width.calc` expression.
+      */
     lazy val cssValue: String = key.encode(value)
   }
 }

@@ -75,18 +75,29 @@ trait DomKeys {
     )
   }
 
+  /** If `prop` rejects the value (see [[DomError.InvalidStyleValue]]), reports the error,
+    * and keeps the style's previous value.
+    */
   def setDerivedStyle[V](
     element: ReactiveElement.Base,
     prop: DerivedStyleProp[V],
     value: V | Null
   ): Unit = {
-    val encodedValue = Codec.mapNullable(value, prop.encode)
-    raw.setStyle(
-      element = element.ref,
-      styleCssName = prop.name,
-      prefixes = prop.key.prefixes,
-      styleValue = encodedValue
-    )
+    try {
+      val encodedValue = Codec.mapNullable(value, prop.encode)
+      raw.setStyle(
+        element = element.ref,
+        styleCssName = prop.name,
+        prefixes = prop.key.prefixes,
+        styleValue = encodedValue
+      )
+    } catch {
+      case err: DomError if err.kind == DomError.InvalidStyleValue =>
+        DomApi.maybeReportDomError(
+          err.kind,
+          s"Can not set `${prop.name}` on ${DomApi.quoteNode(element.ref)}: ${err.description}"
+        )
+    }
   }
 
   def getCompositeAttribute[El <: ReactiveElement.Base](

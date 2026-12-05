@@ -42,4 +42,9 @@ object DomError {
     * Only reported if you register [[DomTree.untrackedNodeDomErrorCallback]].
     */
   val UntrackedNode: String = "UntrackedNode"
+
+  /** A derived style prop like `width.calc` or `color.cssVar` got a value that it can't
+    * safely put into its CSS function, so Laminar kept the style's previous value.
+    */
+  val InvalidStyleValue: String = "InvalidStyleValue"
 }
