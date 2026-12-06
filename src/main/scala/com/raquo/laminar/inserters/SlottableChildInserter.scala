@@ -20,9 +20,8 @@ import scala.scalajs.js.|
   * slotted views of itself via [[Slottable.withSlotName]], which needs a
   * wrapper for elements: this one, with the same identity as the element.
   *
-  * Note that for slots, text nodes should not be allowed as they can not
-  * be slotted. That restriction is implemented in the implicit conversion
-  * layer, not here, which is not very principled.
+  * Note: Text nodes can't be slotted: attempts to slot them are reported
+  * at runtime (see [[com.raquo.laminar.nodes.TextNode]]).
   *
   * See also `componentToInserter` implicit.
   */

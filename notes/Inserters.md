@@ -263,7 +263,7 @@ Whenever there is no trailing sentinel, `contentMap` holds **at most one** node.
 
 | Inserter | Trailing sentinel? | contentMap entries | Notes |
 |---|---|---|---|
-| `child <--`, `text <--`, `text.maybe <--`, plain `ChildNode`, `SlottableChildInserter` | No (unless made a list item → sticky) | 0 or 1 | `SimpleType$`. Single-node fast paths. Only elements are slotted — text and comment nodes never are (§9). |
+| `child <--`, `text <--`, `text.maybe <--`, plain `ChildNode`, `SlottableChildInserter` | No (unless made a list item → sticky) | 0 or 1 | `SimpleType$`. Single-node fast paths. Only elements are slotted: comment nodes are skipped silently, text nodes are reported (§9). |
 | `children <--`, static `Seq[Node]` (`SlottableChildrenInserter`) | Yes | 0..n | `ChildrenType`. Diffed by `updateChildren`. |
 | `children.command <--` | Yes | 0..n | `ChildrenCommandType`. Imperative; builds DOM out of map order; tracked in `contentMap` but cleared when taking over a non-command type. |
 
@@ -285,7 +285,8 @@ Slotting sets the `slot` attribute on a child so a web component's shadow DOM ca
 Slotting applies to elements only. The other node types opt out explicitly:
 
 - **Comment nodes are never slotted** — `CommentNode.applySlot` is a silent no-op. (This is what lets sentinels sit inside a slotted span without themselves being distributed; a comment carries no `slot` attribute.)
-- **Text nodes are never slotted** — named slots only accept elements. `TextNode.applySlot` with a non-empty slot name reports an error and the node falls into the component's default slot. The inserters therefore always pass `slotName = ()` for text (`text <--`, raw text nodes).
+- **Text nodes can't be slotted** — the DOM only slots elements. Our API doesn't prevent putting text into a `Slot`, so `TextNode.applySlot` reports every attempt, and the text falls into the default slot. Text inserters (`text <--`, `text.maybe <--`) pass their slot like `child <--`, so it's reported on first placement and on every re-placement (move, steal, reconcile). In-place text updates aren't reported, but can't hide a slot change. Pinned in `TextInserterSlotMoveSpec`.
+  - _Why we allow it:_ rejecting text at compile time would need element-typed variants of all inserters and renderables, a big breaking change for little gain, and we'd still need the runtime check.
 - **Elements** (`ReactiveElement.applySlot`) are the only nodes that actually get a `slot` attribute written.
 
 ### Two ways to set an element's slot, and who wins
