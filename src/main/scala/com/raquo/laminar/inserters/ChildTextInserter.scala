@@ -23,7 +23,7 @@ object ChildTextInserter {
               maybeLastSeenChild = (),
               newChildNodeOpt = newTextNode,
               ctx = ctx,
-              slotName = () // text nodes are never slotted
+              slotName = ctx.currentSlotName
             )
             maybeTextNode = newTextNode
             ()
@@ -36,7 +36,7 @@ object ChildTextInserter {
           }
         }(using owner)
       },
-      slotName = ()
+      slotName = () // no slot of its own; `Slot(...)` makes slotted copies via `withSlotName`
     )
   }
 
@@ -60,7 +60,7 @@ object ChildTextInserter {
                 maybeLastSeenChild = maybeTextNode,
                 newChildNodeOpt = (),
                 ctx = ctx,
-                slotName = () // text nodes are never slotted
+                slotName = ctx.currentSlotName
               )
               maybeTextNode = js.undefined
             } else {
@@ -76,7 +76,7 @@ object ChildTextInserter {
                 maybeLastSeenChild = (),
                 newChildNodeOpt = newTextNode,
                 ctx = ctx,
-                slotName = () // text nodes are never slotted
+                slotName = ctx.currentSlotName
               )
               maybeTextNode = newTextNode
               ()
@@ -95,7 +95,7 @@ object ChildTextInserter {
           }
         }(using owner)
       },
-      slotName = () // text nodes are never slotted
+      slotName = () // no slot of its own; `Slot(...)` makes slotted copies via `withSlotName`
     )
   }
 }

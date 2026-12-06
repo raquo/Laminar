@@ -3,7 +3,7 @@ package com.raquo.laminar.utils
 import com.raquo.airstream.core.Source
 import com.raquo.laminar.api.L
 import com.raquo.laminar.api.L._
-import com.raquo.laminar.inserters.Inserter
+import com.raquo.laminar.inserters.DynamicInserter
 
 import scala.collection.mutable
 
@@ -61,7 +61,7 @@ class EventTracker {
     *
     * Use this to observe what a text source actually renders (and in what order) as part of the
     * event sequence, instead of maintaining a side buffer. */
-  def text(id: String, source: Source[String]): Inserter =
+  def text(id: String, source: Source[String]): DynamicInserter =
     L.text <-- source.toObservable.map { value =>
       log += s"text-update:$id:$value"
       value

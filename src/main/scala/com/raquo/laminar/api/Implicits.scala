@@ -184,9 +184,6 @@ object Implicits {
 
     /** This is only used for Web Component Slots, which require `Inserter & Slotted`.
       * Regular code uses higher-priority [[componentToNode]].
-      *
-      * Note: this deliberately does not convert TextNode-s as those are not allowed
-      * in slots, but in principle this is an abstraction leak.
       */
     implicit def componentToInserter[Component](
       component: Component
