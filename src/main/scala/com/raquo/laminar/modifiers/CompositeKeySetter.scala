@@ -6,7 +6,7 @@ import com.raquo.laminar.keys.{CompositeAttr, CompositeKey}
 import com.raquo.laminar.nodes.{ReactiveElement, ReactiveHtmlElement}
 
 /**
-  * This is like [[SimpleKeySetter]], but for composite attributes like `cls` and `role`.
+  * This is like [[SimpleKeySetter]], but for composite attributes like `cls` and `rel`.
   *
   * CompositeKeySetter can not be a subtype of [[SimpleKeySetter]] because we can not implement
   * `val value` – the actual value to be set is dynamic, depending on the current

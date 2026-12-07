@@ -9,8 +9,10 @@ import scala.scalajs.js.|
   * space-separated strings, e.g. `class` (`cls` in Scala).
   *
   * Includes:
-  *  - HTML-specific ones like `role`, as well as
+  *  - HTML-specific ones like `rel`, as well as
   *  - Global attrs that apply to all element types, like `class`
+  *
+  * Note: [[CompositeAttr]] does not guarantee any order of items.
   *
   * Note: [[CompositeAttr]] does not support SVG namespaces because
   * there simply aren't any composite attrs with a non-null namespace.

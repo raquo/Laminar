@@ -83,8 +83,7 @@ with ParentNode[Ref] {
     *     "class1" -> anotherModThatWantsClass1Set,
     *     "class2" -> modThatWantsClass2Set
     *   ),
-    *   rel: List( ... ),
-    *   role: List( ... )
+    *   rel: List( ... )
     * )
     * }}}
     *
