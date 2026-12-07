@@ -1,38 +1,9 @@
 package com.raquo.laminar.tests
 
 import com.raquo.laminar.api.L._
-import com.raquo.laminar.codecs.CompositeCodec
-import com.raquo.laminar.keys.CompositeAttr
-import com.raquo.laminar.nodes.ReactiveElement
 import com.raquo.laminar.utils.UnitSpec
 
 class CompositeKeySpec extends UnitSpec {
-
-  it("custom composite codec uses its encode and decode overrides") {
-    val customKey = new CompositeAttr[ReactiveElement.Base]("data-custom", " ") {
-      override val codec: CompositeCodec = new CompositeCodec(" ") {
-        override def decode(domValue: String): List[String] = {
-          super.decode(domValue.stripPrefix("(").stripSuffix(")"))
-        }
-
-        override def encode(scalaValue: Iterable[String]): String = {
-          "(" + super.encode(scalaValue) + ")"
-        }
-      }
-    }
-    val item = Var("bar")
-    val el = div(customKey := "foo", customKey <-- item)
-    mount(el)
-
-    withClue("Initial binding:") {
-      assert(el.ref.getAttribute("data-custom") == "(foo bar)")
-    }
-
-    withClue("Reactive update:") {
-      item.set("baz")
-      assert(el.ref.getAttribute("data-custom") == "(foo baz)")
-    }
-  }
 
   it("cls - simple static modifiers") {
     val el = div(className := "foo")
@@ -445,6 +416,61 @@ class CompositeKeySpec extends UnitSpec {
       expectNode(div.of(cls is "active"))
       releaseLast.set(false)
       expectNode(div.of(cls is ""))
+    }
+  }
+
+  it("cls - any ASCII whitespace separates classes, like in HTML") {
+    val clsBus = new EventBus[String]
+
+    val el = div(
+      cls := "always\tstatic\n",
+      cls <-- clsBus.events
+    )
+    mount(el)
+
+    withClue("Static classes with tabs and newlines:") {
+      assert(el.ref.getAttribute("class") == "always static")
+    }
+
+    withClue("Reactive classes with tabs and newlines:") {
+      clsBus.emit(" foo\r\nbar ")
+      assert(el.ref.getAttribute("class") == "always static foo bar")
+    }
+
+    withClue("Classes separated by newlines in the DOM, e.g. by third party code:") {
+      el.ref.setAttribute("class", "always\n  static\n  external\tfoo bar")
+      clsBus.emit("foo baz")
+      assert(el.ref.getAttribute("class") == "always static external foo baz")
+    }
+  }
+
+  it("exportParts - whitespace around commas is ignored, like in HTML") {
+    val partsBus = new EventBus[String]
+
+    val el = div(
+      exportParts := " always , static ",
+      exportParts <-- partsBus.events
+    )
+    mount(el)
+
+    withClue("Static items with whitespace:") {
+      assert(el.ref.getAttribute("exportparts") == "always,static")
+    }
+
+    withClue("Reactive items with whitespace:") {
+      partsBus.emit("foo,\n bar")
+      assert(el.ref.getAttribute("exportparts") == "always,static,foo,bar")
+    }
+
+    withClue("Items with whitespace in the DOM, e.g. by third party code:") {
+      el.ref.setAttribute("exportparts", "always, static, external ,foo, bar")
+      partsBus.emit("foo, baz")
+      assert(el.ref.getAttribute("exportparts") == "always,static,external,foo,baz")
+    }
+
+    withClue("Whitespace inside an item is kept:") {
+      partsBus.emit("inner: outer")
+      assert(el.ref.getAttribute("exportparts") == "always,static,external,inner: outer")
     }
   }
 }

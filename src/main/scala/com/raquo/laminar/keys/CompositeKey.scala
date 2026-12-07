@@ -2,7 +2,7 @@ package com.raquo.laminar.keys
 
 import com.raquo.airstream.core.Source
 import com.raquo.laminar.api.{MapValueMapper, StringOptionValueMapper, StringSeqValueMapper, StringValueMapper}
-import com.raquo.laminar.codecs.{CompositeCodec, DefaultCompositeCodec}
+import com.raquo.laminar.codecs.CompositeCodec
 import com.raquo.laminar.modifiers.{CompositeKeySetter, CompositeKeyUpdater}
 import com.raquo.laminar.nodes.ReactiveElement
 
@@ -30,9 +30,14 @@ abstract class CompositeKey[ //
 
   private[laminar] def setRawDomValue(element: El, value: String): Unit
 
+  /** `" "` and `","` follow HTML's rules for space-separated and comma-separated tokens:
+    * any ASCII whitespace separates items for `" "`, and whitespace around items is
+    * ignored for `","`. Any other separator is matched exactly.
+    * See [[CompositeCodec.normalize]].
+    */
   val separator: String
 
-  val codec: CompositeCodec = new DefaultCompositeCodec(separator)
+  val codec: CompositeCodec = new CompositeCodec(separator)
 
   def :=(items: String): CompositeKeySetter[Self, El] = {
     addStaticItems(StringValueMapper.toNormalizedList(items, separator))
