@@ -6,6 +6,8 @@ import com.raquo.laminar.inserters.{CollectionCommand, DynamicInserter, Inserter
 import com.raquo.laminar.nodes.SentinelNode
 import com.raquo.laminar.utils.UnitSpec
 
+import scala.scalajs.js
+
 /** When an item can't be placed (e.g. an element into its own descendant, or an inserter into
   * its own content), the error is reported, and the inserter skips that item: the rest of the
   * update is applied correctly, inside the inserter's span, as if the item wasn't there.
@@ -414,7 +416,7 @@ class InserterRefusedPlacementSpec extends UnitSpec {
   /** A list sentinel placed at the end of `parent`, to pass to `addToDynamicList`. */
   private def placeListSentinel(parent: HtmlElement): SentinelNode = {
     val listSentinel = new SentinelNode
-    DomApi.appendChild(parent = parent, owner = parent, child = listSentinel, slotName = ())
+    DomApi.appendChild(parent = parent, owner = parent, child = listSentinel, slotName = js.undefined)
     listSentinel
   }
 
@@ -435,7 +437,7 @@ class InserterRefusedPlacementSpec extends UnitSpec {
 
     withClue("move within its parent, after a node in another element:") {
       withCollectedAirstreamErrors { errors =>
-        val isPlaced = dyn.addToDynamicList(host, listSentinel, afterRef = stray.ref, listSlotName = ())
+        val isPlaced = dyn.addToDynamicList(host, listSentinel, afterRef = stray.ref, listSlotName = js.undefined)
         assert(!isPlaced)
         assert(errors.size == 1, s"errors: ${errors.mkString("; ")}")
         assert(errors.head.getMessage.contains("NotFoundError"), errors.head.getMessage)
@@ -468,7 +470,7 @@ class InserterRefusedPlacementSpec extends UnitSpec {
 
     withClue("move to other, after a node in host:") {
       withCollectedAirstreamErrors { errors =>
-        val isPlaced = dyn.addToDynamicList(other, listSentinel, afterRef = a.ref, listSlotName = ())
+        val isPlaced = dyn.addToDynamicList(other, listSentinel, afterRef = a.ref, listSlotName = js.undefined)
         assert(!isPlaced)
         assert(errors.size == 1, s"errors: ${errors.mkString("; ")}")
         assert(errors.head.getMessage.contains("NotFoundError"), errors.head.getMessage)
@@ -499,7 +501,7 @@ class InserterRefusedPlacementSpec extends UnitSpec {
 
     withClue("create the group after a node in another element:") {
       withCollectedAirstreamErrors { errors =>
-        val isPlaced = dyn.addToDynamicList(host, listSentinel, afterRef = stray.ref, listSlotName = ())
+        val isPlaced = dyn.addToDynamicList(host, listSentinel, afterRef = stray.ref, listSlotName = js.undefined)
         assert(!isPlaced)
         assert(errors.size == 1, s"errors: ${errors.mkString("; ")}")
         assert(errors.head.getMessage.contains("NotFoundError"), errors.head.getMessage)

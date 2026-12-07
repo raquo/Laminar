@@ -5,7 +5,7 @@ import com.raquo.laminar.domapi.DomApi
 import com.raquo.laminar.modifiers.RenderableText
 import org.scalajs.dom
 
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 class TextNode(initialText: String) extends ChildNode[dom.Text] {
 
@@ -18,7 +18,7 @@ class TextNode(initialText: String) extends ChildNode[dom.Text] {
     */
   override private[laminar] def applySlot(
     debugParent: ParentNode.Base,
-    newSlotName: String | Unit
+    newSlotName: js.UndefOr[String]
   ): Unit = {
     newSlotName.foreach { name =>
       AirstreamError.sendUnhandledError(new Exception(

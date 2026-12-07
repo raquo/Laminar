@@ -7,7 +7,7 @@ import com.raquo.laminar.modifiers.RenderableNode
 import com.raquo.laminar.nodes.ChildNode
 import org.scalajs.dom
 
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 /** Note: this is a low level inserter. It is the fastest one in certain cases,
   * but due to its rather imperative API, its usefulness is very limited.
@@ -26,7 +26,7 @@ object ChildrenCommandInserter {
   def apply[Component](
     commands: EventStream[CollectionCommand[Component]],
     renderableNode: RenderableNode[Component],
-    initialSlotName: String | Unit
+    initialSlotName: js.UndefOr[String]
   ): DynamicInserter = {
     DynamicInserter(
       insertFn = (ctx, owner) => {

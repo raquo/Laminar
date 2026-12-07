@@ -31,7 +31,11 @@ object ChildTextOptionReceiver {
       // This .asInstanceOf is safe because `textNodeRenderable` only applies if `TextLike` is `TextNode`.
       lazy val emptyNode = new CommentNode("")
       val nodes = textSource.toObservable.asInstanceOf[Observable[Option[TextNode]]].map(_.getOrElse(emptyNode))
-      ChildInserter(nodes, RenderableNode.nodeRenderable, initialSlotName = ())
+      ChildInserter(
+        childSource = nodes,
+        renderable = RenderableNode.nodeRenderable,
+        initialSlotName = js.undefined
+      )
     } else {
       ChildTextInserter.option(textSource.toObservable, renderable)
     }

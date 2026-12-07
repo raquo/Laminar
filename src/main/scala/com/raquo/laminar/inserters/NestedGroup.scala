@@ -6,7 +6,7 @@ import com.raquo.laminar.domapi.{DomApi, DomError}
 import com.raquo.laminar.nodes.{OwnerNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
 
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 final class NestedGroup(
   sentinelNode: SentinelNode,
@@ -16,7 +16,7 @@ final class NestedGroup(
   initialOwner: OwnerNode.Base,
   initialPlacement: NestedGroup.InitialPlacement, // where the leading sentinel goes
   initiallyRequiresTrailingSentinel: Boolean, // true if rendering this group nested inside `children <--`
-  initialSlotName: String | Unit
+  initialSlotName: js.UndefOr[String]
 ) {
 
   private[laminar] lazy val leadingSentinel: SentinelNode = sentinelNode
@@ -134,8 +134,8 @@ final class NestedGroup(
   private[laminar] def moveTo(
     newParent: ReactiveElement.Base,
     newOwner: OwnerNode.Base,
-    afterRefOpt: dom.Node | Unit,
-    newSlotName: String | Unit,
+    afterRefOpt: js.UndefOr[dom.Node],
+    newSlotName: js.UndefOr[String],
     insertAsListItem: Boolean
   ): Boolean = {
     if (leadingSentinel.wouldOwnItself(newOwner)) {
@@ -173,8 +173,8 @@ final class NestedGroup(
     * group itself is updated by [[moveTo]].)
     */
   private def moveWithinParent(
-    afterRefOpt: dom.Node | Unit,
-    newSlotName: String | Unit
+    afterRefOpt: js.UndefOr[dom.Node],
+    newSlotName: js.UndefOr[String]
   ): Unit = {
     val parentRef = nestedInsertContext.currentParentNode.ref
     // Our leading sentinel is in this parent, so `lastChild` is never null.
@@ -216,8 +216,8 @@ final class NestedGroup(
     */
   private def moveToParent(
     newParent: ReactiveElement.Base,
-    afterRefOpt: dom.Node | Unit,
-    newSlotName: String | Unit
+    afterRefOpt: js.UndefOr[dom.Node],
+    newSlotName: js.UndefOr[String]
   ): Unit = {
 
     // Compile a list of the actual nodes in our span, before we start moving them.
@@ -298,7 +298,7 @@ final class NestedGroup(
     nestedInsertContext.setCurrentSlotName(newSlotName)
   }
 
-  private[laminar] def applySlot(newSlotName: String | Unit): Unit = {
+  private[laminar] def applySlot(newSlotName: js.UndefOr[String]): Unit = {
     val parent = nestedInsertContext.currentParentNode
     // Only the actual de-facto DOM content: nodes stolen out of our span are not ours to slot.
     nestedInsertContext.forEachContentInDom(
@@ -320,7 +320,7 @@ final class NestedGroup(
     *
     * Call this before updating `nestedInsertContext.currentSlotName`, which is our current slot.
     */
-  private def applySlotToIntruder(intruder: dom.Node, newSlotName: String | Unit): Unit = {
+  private def applySlotToIntruder(intruder: dom.Node, newSlotName: js.UndefOr[String]): Unit = {
     val prevSlotName = nestedInsertContext.currentSlotName
     if (prevSlotName != newSlotName) {
       intruder match {

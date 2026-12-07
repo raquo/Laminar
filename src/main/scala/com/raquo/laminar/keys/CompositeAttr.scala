@@ -3,7 +3,7 @@ package com.raquo.laminar.keys
 import com.raquo.laminar.domapi.DomApi
 import com.raquo.laminar.nodes.{ReactiveElement, ReactiveHtmlElement}
 
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 /** An attribute that we can add multiple values to, often in the shape of
   * space-separated strings, e.g. `class` (`cls` in Scala).
@@ -27,7 +27,7 @@ extends CompositeKey[CompositeAttr[El], El] {
 
   override private[laminar] def getRawDomValue(
     element: El
-  ): String | Unit = {
+  ): js.UndefOr[String] = {
     DomApi.getCompositeAttribute(element, this)
   }
 

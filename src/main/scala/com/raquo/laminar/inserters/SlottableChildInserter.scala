@@ -6,7 +6,7 @@ import com.raquo.laminar.nodes.{ChildNode, OwnerNode, ParentNode, ReactiveElemen
 import org.scalajs.dom
 import org.scalajs.dom.Node
 
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 /** Static inserter for a single static node, optionally slotted.
   *
@@ -27,7 +27,7 @@ import scala.scalajs.js.|
   */
 class SlottableChildInserter(
   child: ChildNode.Base,
-  slotName: String | Unit
+  slotName: js.UndefOr[String]
 )
 extends StaticInserter
 with DiffableInserter
@@ -58,7 +58,7 @@ with Slottable[SlottableChildInserter] {
 
   override private[laminar] def renderOnMount(ctx: InsertContext): Unit = {
     ChildInserter.switchToChild(
-      maybeLastSeenChild = (),
+      maybeLastSeenChild = js.undefined,
       newChildNodeOpt = child,
       ctx = ctx,
       slotName = slotName
@@ -69,7 +69,7 @@ with Slottable[SlottableChildInserter] {
     parent: ReactiveElement.Base,
     listSentinelNode: SentinelNode,
     afterRef: dom.Node,
-    listSlotName: String | Unit
+    listSlotName: js.UndefOr[String]
   ): Boolean = {
     // Cheap common case: a single static node is its own anchor + end, no sentinel.
     DomApi.insertChildAfter(
@@ -103,7 +103,7 @@ with Slottable[SlottableChildInserter] {
 
   override private[laminar] def applySlot(
     debugParent: ParentNode.Base,
-    listSlotName: String | Unit
+    listSlotName: js.UndefOr[String]
   ): Unit = {
     // Own slot wins over the destination list's slot, mirroring `addToDynamicList`.
     child.applySlot(
@@ -118,7 +118,7 @@ object SlottableChildInserter {
   def noSlotName(
     node: ChildNode.Base,
   ): SlottableChildInserter = {
-    new SlottableChildInserter(node, slotName = ())
+    new SlottableChildInserter(node, slotName = js.undefined)
   }
 
   def noSlotNameC[Component](
@@ -126,6 +126,6 @@ object SlottableChildInserter {
   )(implicit
     renderable: RenderableNode[Component]
   ): SlottableChildInserter = {
-    new SlottableChildInserter(renderable.asNode(component), slotName = ())
+    new SlottableChildInserter(renderable.asNode(component), slotName = js.undefined)
   }
 }

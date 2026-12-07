@@ -16,7 +16,7 @@ trait DomKeysRaw {
     element: dom.Element,
     localName: String,
     namespaceUri: String | Null // nullable
-  ): String | Unit = {
+  ): js.UndefOr[String] = {
     val domValue = Codec.foldNullable(namespaceUri)(
       ifNull = {
         element.getAttribute(
@@ -30,7 +30,7 @@ trait DomKeysRaw {
         )
       }
     )
-    if (domValue != null) domValue else ()
+    if (domValue != null) domValue else js.undefined
   }
 
   def setAttribute(
@@ -84,7 +84,7 @@ trait DomKeysRaw {
   def getHtmlProperty[DomV](
     element: dom.html.Element,
     name: String
-  ): DomV | Unit = {
+  ): js.UndefOr[DomV] = {
     element.asInstanceOf[js.Dynamic].selectDynamic(name).asInstanceOf[js.UndefOr[DomV]]
   }
 

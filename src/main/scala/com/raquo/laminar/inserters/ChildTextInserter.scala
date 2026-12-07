@@ -20,7 +20,7 @@ object ChildTextInserter {
           maybeTextNode.fold {
             val newTextNode = new TextNode(newText)
             ChildInserter.switchToChild(
-              maybeLastSeenChild = (),
+              maybeLastSeenChild = js.undefined,
               newChildNodeOpt = newTextNode,
               ctx = ctx,
               slotName = ctx.currentSlotName
@@ -36,7 +36,7 @@ object ChildTextInserter {
           }
         }(using owner)
       },
-      slotName = () // no slot of its own; `Slot(...)` makes slotted copies via `withSlotName`
+      slotName = js.undefined // no slot of its own; `Slot(...)` makes slotted copies via `withSlotName`
     )
   }
 
@@ -58,7 +58,7 @@ object ChildTextInserter {
               // Switching from something to None – clear content
               ChildInserter.switchToChild(
                 maybeLastSeenChild = maybeTextNode,
-                newChildNodeOpt = (),
+                newChildNodeOpt = js.undefined,
                 ctx = ctx,
                 slotName = ctx.currentSlotName
               )
@@ -73,7 +73,7 @@ object ChildTextInserter {
               // Switching from None to Some(textLike) – create the text node
               val newTextNode = new TextNode(newText)
               ChildInserter.switchToChild(
-                maybeLastSeenChild = (),
+                maybeLastSeenChild = js.undefined,
                 newChildNodeOpt = newTextNode,
                 ctx = ctx,
                 slotName = ctx.currentSlotName
@@ -95,7 +95,7 @@ object ChildTextInserter {
           }
         }(using owner)
       },
-      slotName = () // no slot of its own; `Slot(...)` makes slotted copies via `withSlotName`
+      slotName = js.undefined // no slot of its own; `Slot(...)` makes slotted copies via `withSlotName`
     )
   }
 }

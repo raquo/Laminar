@@ -6,14 +6,13 @@ import com.raquo.laminar.modifiers.RenderableNode
 import com.raquo.laminar.nodes.ChildNode
 
 import scala.scalajs.js
-import scala.scalajs.js.|
 
 object ChildInserter {
 
   def apply[Component](
     childSource: Observable[Component],
     renderable: RenderableNode[Component],
-    initialSlotName: String | Unit
+    initialSlotName: js.UndefOr[String]
   ): DynamicInserter = {
     DynamicInserter(
       insertFn = (ctx, owner) => {
@@ -40,10 +39,10 @@ object ChildInserter {
     *         child, that child is kept, still mounted. Otherwise, the content is cleared.
     */
   def switchToChild(
-    maybeLastSeenChild: ChildNode.Base | Unit,
-    newChildNodeOpt: ChildNode.Base | Unit,
+    maybeLastSeenChild: js.UndefOr[ChildNode.Base],
+    newChildNodeOpt: js.UndefOr[ChildNode.Base],
     ctx: InsertContext,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Boolean = {
     // In every case the outgoing node(s) unmount BEFORE the incoming one mounts, so a `child <--`
     // swap has a single, predictable lifecycle ordering regardless of what it's switching from.

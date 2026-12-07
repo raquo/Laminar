@@ -299,7 +299,7 @@ class DomApiSpec extends UnitSpec {
         parent = inner,
         owner = inner,
         child = outer,
-        slotName = ()
+        slotName = js.undefined
       )
       assert(!appended)
       assertEquals(errors.size, 1)
@@ -329,7 +329,7 @@ class DomApiSpec extends UnitSpec {
         owner = parent,
         oldChild = oldChild,
         newChild = newChild,
-        slotName = ()
+        slotName = js.undefined
       )
       assert(!replaced)
       assertEquals(errors.size, 1)
@@ -360,7 +360,7 @@ class DomApiSpec extends UnitSpec {
           owner = otherParent, // ignored
           oldChild = child,
           newChild = child,
-          slotName = ()
+          slotName = js.undefined
         )
         assert(replaced)
         assertEquals(errors.size, 0)
@@ -378,7 +378,7 @@ class DomApiSpec extends UnitSpec {
           owner = otherParent,
           oldChild = child,
           newChild = child,
-          slotName = ()
+          slotName = js.undefined
         )
         assert(!replaced)
         assertEquals(errors.size, 1)
@@ -406,7 +406,7 @@ class DomApiSpec extends UnitSpec {
         owner = parent,
         oldChild = oldChild,
         newChild = newChild,
-        slotName = ()
+        slotName = js.undefined
       )
       assert(!replaced)
       assertEquals(errors.size, 1)
@@ -434,7 +434,7 @@ class DomApiSpec extends UnitSpec {
         owner = parent,
         oldChild = oldChild,
         newChild = newChild,
-        slotName = ()
+        slotName = js.undefined
       )
       assert(!replaced)
       assertEquals(errors.size, 1)
@@ -457,7 +457,7 @@ class DomApiSpec extends UnitSpec {
         owner = parent,
         oldChild = oldChild,
         newChild = newChild,
-        slotName = ()
+        slotName = js.undefined
       )
       assert(!replaced)
       assertEquals(errors.size, 1)

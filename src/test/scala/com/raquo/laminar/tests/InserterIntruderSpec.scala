@@ -7,7 +7,6 @@ import com.raquo.laminar.utils.UnitSpec
 import org.scalajs.dom
 
 import scala.scalajs.js
-import scala.scalajs.js.|
 
 /** Intruders (untracked nodes inside a trailing-sentinel span) follow the plain-element
   * analogy: they move with their span (following its slot), are removed when their span's
@@ -32,11 +31,11 @@ class InserterIntruderSpec extends UnitSpec {
     (0 until childNodes.length).map(childNodes(_)).filter(_.nodeType == dom.Node.COMMENT_NODE).toList
   }
 
-  private def slotOf(el: dom.Element): String | Unit = {
+  private def slotOf(el: dom.Element): js.UndefOr[String] = {
     if (el.hasAttribute("slot")) {
       el.getAttribute("slot")
     } else {
-      ()
+      js.undefined
     }
   }
 
@@ -170,7 +169,7 @@ class InserterIntruderSpec extends UnitSpec {
       prefixItems.set(List(g))
       plainItems.set(Nil)
       assert(a.ref.getAttribute("slot") == "prefix")
-      assert(slotOf(x) == "prefix")
+      assert(slotOf(x) == js.defined("prefix"))
     }
 
     withClue("moving out of the slot clears the intruder's slot too:") {
@@ -197,7 +196,7 @@ class InserterIntruderSpec extends UnitSpec {
     bItems.set(List(g))
     aItems.set(Nil)
     assert(a.ref.getAttribute("slot") == "b")
-    assert(slotOf(x) == "b")
+    assert(slotOf(x) == js.defined("b"))
   }
 
   it("an intruder whose slot differs from its group's slot keeps it, through moves in and out of slots") {
@@ -223,8 +222,8 @@ class InserterIntruderSpec extends UnitSpec {
       bItems.set(List(g))
       aItems.set(Nil)
       assert(a.ref.getAttribute("slot") == "b")
-      assert(slotOf(withOwnSlot) == "mine")
-      assert(slotOf(withNoSlot) == ((): Unit)) // not in the group's slot "a" before, so it's not following it
+      assert(slotOf(withOwnSlot) == js.defined("mine"))
+      assert(slotOf(withNoSlot) == js.undefined) // not in the group's slot "a" before, so it's not following it
       assert(text.parentNode eq a.ref.parentNode) // moved along, can't be slotted
     }
 
@@ -232,8 +231,8 @@ class InserterIntruderSpec extends UnitSpec {
       plainItems.set(List(g))
       bItems.set(Nil)
       assert(!a.ref.hasAttribute("slot"))
-      assert(slotOf(withOwnSlot) == "mine")
-      assert(slotOf(withNoSlot) == ((): Unit))
+      assert(slotOf(withOwnSlot) == js.defined("mine"))
+      assert(slotOf(withNoSlot) == js.undefined)
       assert(text.parentNode eq a.ref.parentNode)
     }
   }

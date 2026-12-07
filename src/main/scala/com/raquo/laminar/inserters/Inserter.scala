@@ -7,7 +7,6 @@ import com.raquo.laminar.nodes.{ChildNode, OwnerNode, ParentNode, ReactiveElemen
 import org.scalajs.dom
 
 import scala.scalajs.js
-import scala.scalajs.js.|
 
 /** Inserter is a class that can insert child nodes into [[InsertContext]].
   *
@@ -67,7 +66,7 @@ trait DiffableInserter extends Inserter {
     parent: ReactiveElement.Base,
     listSentinelNode: SentinelNode,
     afterRef: dom.Node,
-    listSlotName: String | Unit
+    listSlotName: js.UndefOr[String]
   ): Boolean
 
   /** This is the inserter equivalent of calling `setParent(None)` for each of its nodes:
@@ -105,7 +104,7 @@ trait DiffableInserter extends Inserter {
     */
   private[laminar] def applySlot(
     debugParent: ParentNode.Base,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Unit
 
   /** The first DOM node of this item's span (valid after [[addToDynamicList]]).
@@ -167,7 +166,7 @@ trait StaticInserter extends Inserter
   */
 class DynamicInserter private (
   private val core: DynamicInserter.Core,
-  slotName: String | Unit
+  slotName: js.UndefOr[String]
 ) extends DiffableInserter with Slottable[DynamicInserter] {
 
   // #TODO[Cleanup] – this is not used in Laminar, only in tests. Do we need it?
@@ -263,7 +262,7 @@ class DynamicInserter private (
     parent: ReactiveElement.Base,
     owner: OwnerNode.Base,
     afterRefOpt: js.UndefOr[dom.Node],
-    newSlotName: String | Unit,
+    newSlotName: js.UndefOr[String],
     asListItem: Boolean
   ): Boolean = {
     core.nestedGroupOpt.fold(
@@ -292,7 +291,7 @@ class DynamicInserter private (
     parent: ReactiveElement.Base,
     owner: OwnerNode.Base,
     placement: NestedGroup.InitialPlacement,
-    newSlotName: String | Unit,
+    newSlotName: js.UndefOr[String],
     asListItem: Boolean
   ): Boolean = {
     // The only DOM operation that could fail here is placing the leading sentinel,
@@ -332,7 +331,7 @@ class DynamicInserter private (
 
   override private[laminar] def applySlot(
     debugParent: ParentNode.Base,
-    listSlotName: String | Unit
+    listSlotName: js.UndefOr[String]
   ): Unit = {
     // Own slot wins over the destination list's slot (innermost `Slot` wins).
     core.nestedGroupOpt.foreach(_.applySlot(slotName.orElse(listSlotName)))
@@ -352,7 +351,7 @@ class DynamicInserter private (
     parent: ReactiveElement.Base,
     listSentinelNode: SentinelNode,
     afterRef: dom.Node,
-    listSlotName: String | Unit
+    listSlotName: js.UndefOr[String]
   ): Boolean = {
     // Own slot wins over the destination list's slot (innermost `Slot` wins).
     val newSlotName = slotName.orElse(listSlotName)
@@ -427,7 +426,7 @@ object DynamicInserter {
   /** @param insertFn Called every time this inserter is mounted. */
   def apply(
     insertFn: (InsertContext, Owner) => Subscription,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): DynamicInserter = {
     new DynamicInserter(new Core(insertFn), slotName)
   }

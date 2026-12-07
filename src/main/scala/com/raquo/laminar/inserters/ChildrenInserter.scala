@@ -9,7 +9,7 @@ import com.raquo.laminar.nodes.{ChildNode, ReactiveElement, SentinelNode}
 import org.scalajs.dom
 
 import scala.collection.immutable
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 object ChildrenInserter {
 
@@ -23,7 +23,7 @@ object ChildrenInserter {
     childrenSource: Observable[Collection[Component]],
     renderableSeq: RenderableSeq[Collection],
     renderableInserter: RenderableInserter[Component],
-    initialSlotName: String | Unit
+    initialSlotName: js.UndefOr[String]
   ): DynamicInserter = {
     DynamicInserter(
       insertFn = (ctx, owner) => {
@@ -44,7 +44,7 @@ object ChildrenInserter {
     nextItems: laminar.Seq[Component],
     renderable: RenderableInserter[Component],
     ctx: InsertContext,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Unit = {
     ctx.setNextInserterType(InserterType.ChildrenType)
 
@@ -66,8 +66,8 @@ object ChildrenInserter {
     prevContentMap: JsMap[dom.Node, DiffableInserter],
     listParentNode: ReactiveElement.Base, // parent node of the children list
     listSentinelNode: SentinelNode, // sentinel node of the children list; owner of children nodes
-    listTrailingSentinelRef: dom.Comment | Unit, // trailing sentinel marking the end of the list's content
-    slotName: String | Unit
+    listTrailingSentinelRef: js.UndefOr[dom.Comment], // trailing sentinel marking the end of the list's content
+    slotName: js.UndefOr[String]
   ): JsMap[dom.Node, DiffableInserter] = {
 
     def isContentEnd(ref: dom.Node): Boolean = {

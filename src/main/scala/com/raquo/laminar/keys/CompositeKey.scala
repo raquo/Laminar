@@ -6,7 +6,7 @@ import com.raquo.laminar.codecs.CompositeCodec
 import com.raquo.laminar.modifiers.{CompositeKeySetter, CompositeKeyUpdater}
 import com.raquo.laminar.nodes.ReactiveElement
 
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 // #Note[Perf] we don't use element.classList (instead of parsing strings) because:
 //  - it can't make arbitrary changes in one operation, causing multiple DOM writes / mutation observer events
@@ -28,7 +28,7 @@ abstract class CompositeKey[ //
 
   val name: String
 
-  private[laminar] def getRawDomValue(element: El): String | Unit
+  private[laminar] def getRawDomValue(element: El): js.UndefOr[String]
 
   private[laminar] def setRawDomValue(element: El, value: String): Unit
 

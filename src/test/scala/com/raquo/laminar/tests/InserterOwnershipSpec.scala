@@ -6,6 +6,8 @@ import com.raquo.laminar.nodes.{ReactiveElement, SentinelNode}
 import com.raquo.laminar.utils.{EventTracker, UnitSpec}
 import org.scalajs.dom
 
+import scala.scalajs.js
+
 /** Content placed by an inserter follows that inserter's lifecycle, the way an element's children
   * follow the element – even when the content, or the inserter itself, came from elsewhere in the
   * same element. So on (re)activation, an inserter updates its content before that content mounts,
@@ -947,12 +949,12 @@ class InserterOwnershipSpec extends UnitSpec {
     val sentinelNode = new SentinelNode
 
     val thrown = intercept[Exception] {
-      InsertContext.unsafeMakeReservedSpotContext(sentinelNode, initialParentNode = el, initialSlotName = ())
+      InsertContext.unsafeMakeReservedSpotContext(sentinelNode, initialParentNode = el, initialSlotName = js.undefined)
     }
     assert(thrown.getMessage.contains("must be placed into initialParentNode (using DomApi)"))
 
-    DomApi.appendChild(parent = el, owner = el, child = sentinelNode, slotName = ())
-    val ctx = InsertContext.unsafeMakeReservedSpotContext(sentinelNode, initialParentNode = el, initialSlotName = ())
+    DomApi.appendChild(parent = el, owner = el, child = sentinelNode, slotName = js.undefined)
+    val ctx = InsertContext.unsafeMakeReservedSpotContext(sentinelNode, initialParentNode = el, initialSlotName = js.undefined)
     assert(ctx.sentinelNode eq sentinelNode)
   }
 

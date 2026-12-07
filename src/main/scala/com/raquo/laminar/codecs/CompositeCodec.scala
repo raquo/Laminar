@@ -1,7 +1,6 @@
 package com.raquo.laminar.codecs
 
 import scala.scalajs.js
-import scala.scalajs.js.|
 import scala.scalajs.js.JSStringOps._
 
 /** Such codecs are used for space-separated or comma-separated values, e.g. in the `cls` attr.
@@ -30,7 +29,7 @@ final class CompositeCodec(separator: String) extends Codec[Iterable[String], St
     * @param addItems must be normalized
     */
   private[laminar] def encodeUpdated(
-    domValue: String | Unit,
+    domValue: js.UndefOr[String],
     removeItems: List[String],
     addItems: List[String]
   ): String = {

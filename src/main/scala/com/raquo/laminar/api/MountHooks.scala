@@ -151,7 +151,7 @@ trait MountHooks {
             }
           )
         },
-        slotName = () // no slot of its own; `Slot(...)` makes slotted copies via `withSlotName`
+        slotName = js.undefined // no slot of its own; `Slot(...)` makes slotted copies via `withSlotName`
       )
       inserter(element)
     }

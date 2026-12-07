@@ -24,7 +24,11 @@ object ChildTextReceiver {
       // #TODO[Perf] Test performance vs regular `text <--`, see if we need to improve this.
       // This .asInstanceOf is safe because `textNodeRenderable` only applies if `TextLike` is `TextNode`.
       val nodes = textSource.toObservable.asInstanceOf[Observable[TextNode]]
-      ChildInserter(nodes, RenderableNode.nodeRenderable, initialSlotName = ())
+      ChildInserter(
+        childSource = nodes,
+        renderable = RenderableNode.nodeRenderable,
+        initialSlotName = js.undefined
+      )
     } else {
       ChildTextInserter(textSource.toObservable, renderable)
     }

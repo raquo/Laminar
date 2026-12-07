@@ -3,7 +3,7 @@ package com.raquo.laminar.nodes
 import com.raquo.laminar.domapi.DomApi
 import org.scalajs.dom
 
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 class CommentNode(initialText: String) extends ChildNode[dom.Comment] {
 
@@ -14,6 +14,6 @@ class CommentNode(initialText: String) extends ChildNode[dom.Comment] {
   // Comment nodes are never slotted
   override private[laminar] def applySlot(
     debugParent: ParentNode.Base,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Unit = ()
 }

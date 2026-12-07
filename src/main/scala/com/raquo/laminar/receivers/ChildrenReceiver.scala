@@ -29,10 +29,10 @@ object ChildrenReceiver {
       renderableSeq: RenderableSeq[Collection]
     ): DynamicInserter = {
       ChildrenInserter(
-        childrenSource.toObservable,
-        renderableSeq,
-        renderableInserter,
-        initialSlotName = ()
+        childrenSource = childrenSource.toObservable,
+        renderableSeq = renderableSeq,
+        renderableInserter = renderableInserter,
+        initialSlotName = js.undefined
       )
     }
   }

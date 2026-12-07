@@ -4,6 +4,7 @@ import com.raquo.laminar.codecs.Codec
 import com.raquo.laminar.keys._
 import com.raquo.laminar.nodes.{ReactiveElement, ReactiveHtmlElement}
 
+import scala.scalajs.js
 import scala.scalajs.js.|
 
 trait DomKeys {
@@ -13,7 +14,7 @@ trait DomKeys {
   def getAttribute[V, El <: ReactiveElement.Base](
     element: El,
     attr: SimpleAttr[?, V, El]
-  ): V | Unit = {
+  ): js.UndefOr[V] = {
     val domValue = raw.getAttribute(element.ref, attr.localName, attr.namespaceUri.orNull[String])
     domValue.map(attr.codec.decode)
   }
@@ -36,7 +37,7 @@ trait DomKeys {
   def getHtmlProperty[V, El <: ReactiveHtmlElement.Base](
     element: El,
     prop: HtmlProp[V]
-  ): V | Unit = {
+  ): js.UndefOr[V] = {
     raw.getHtmlProperty(element.ref, prop.name).map(prop.codec.decode)
   }
 
@@ -103,7 +104,7 @@ trait DomKeys {
   def getCompositeAttribute[El <: ReactiveElement.Base](
     element: El,
     attr: CompositeAttr[El]
-  ): String | Unit =
+  ): js.UndefOr[String] =
     raw.getAttribute(element.ref, attr.name, namespaceUri = null)
 
   def setCompositeAttribute[El <: ReactiveElement.Base](

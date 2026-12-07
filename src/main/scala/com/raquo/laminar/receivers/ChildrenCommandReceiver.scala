@@ -13,6 +13,10 @@ object ChildrenCommandReceiver {
   )(implicit
     renderableNode: RenderableNode[Component]
   ): DynamicInserter = {
-    ChildrenCommandInserter(commands.toObservable, renderableNode, initialSlotName = ())
+    ChildrenCommandInserter(
+      commands = commands.toObservable,
+      renderableNode = renderableNode,
+      initialSlotName = js.undefined
+    )
   }
 }

@@ -16,7 +16,11 @@ object ChildReceiver {
   val text: ChildTextReceiver.type = ChildTextReceiver
 
   def <--(childSource: Source[ChildNode.Base]): DynamicInserter = {
-    ChildInserter(childSource.toObservable, RenderableNode.nodeRenderable, initialSlotName = ())
+    ChildInserter(
+      childSource = childSource.toObservable,
+      renderable = RenderableNode.nodeRenderable,
+      initialSlotName = js.undefined
+    )
   }
 
   implicit class RichChildReceiver(private val self: ChildReceiver.type) extends AnyVal {
@@ -26,7 +30,11 @@ object ChildReceiver {
     )(implicit
       renderable: RenderableNode[Component]
     ): DynamicInserter = {
-      ChildInserter(childSource.toObservable, renderable, initialSlotName = ())
+      ChildInserter(
+        childSource = childSource.toObservable,
+        renderable = renderable,
+        initialSlotName = js.undefined
+      )
     }
 
     // #TODO[Scala,Ergonomics] If user provides Source[A] for which

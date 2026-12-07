@@ -5,7 +5,7 @@ import com.raquo.laminar.inserters.{ChildInserter, DiffableInserter, InsertConte
 import org.scalajs.dom
 
 import scala.annotation.tailrec
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 trait ChildNode[+Ref <: dom.Node]
 extends ReactiveNode[Ref]
@@ -115,7 +115,7 @@ with DiffableInserter {
       parent = parentNode,
       owner = parentNode,
       child = this,
-      slotName = ()
+      slotName = js.undefined
     )
   }
 
@@ -130,7 +130,7 @@ with DiffableInserter {
     parent: ReactiveElement.Base,
     listSentinelNode: SentinelNode,
     afterRef: dom.Node,
-    listSlotName: String | Unit
+    listSlotName: js.UndefOr[String]
   ): Boolean = {
     DomApi.insertChildAfter(
       parent = parent,
@@ -151,10 +151,10 @@ with DiffableInserter {
 
   override private[laminar] def renderOnMount(ctx: InsertContext): Unit = {
     ChildInserter.switchToChild(
-      maybeLastSeenChild = (),
+      maybeLastSeenChild = js.undefined,
       newChildNodeOpt = this,
       ctx = ctx,
-      slotName = () // no slot of its own – compare to other renderOnMount impls
+      slotName = js.undefined // no slot of its own – compare to other renderOnMount impls
     )
   }
 

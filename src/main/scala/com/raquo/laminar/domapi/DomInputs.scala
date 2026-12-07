@@ -3,11 +3,10 @@ package com.raquo.laminar.domapi
 import org.scalajs.dom
 
 import scala.scalajs.js
-import scala.scalajs.js.|
 
 trait DomInputs { this: DomTags =>
 
-  def getChecked(element: dom.Element): Boolean | Unit = {
+  def getChecked(element: dom.Element): js.UndefOr[Boolean] = {
     element match {
       case input: dom.html.Input if input.`type` == "checkbox" || input.`type` == "radio" =>
         input.checked
@@ -17,7 +16,7 @@ trait DomInputs { this: DomTags =>
           .asInstanceOf[js.UndefOr[Any]]
           .collect { case b: Boolean => b }
       case _ =>
-        ()
+        js.undefined
     }
   }
 

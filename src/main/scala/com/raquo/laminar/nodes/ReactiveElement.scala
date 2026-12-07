@@ -13,7 +13,6 @@ import com.raquo.laminar.tags.Tag
 import org.scalajs.dom
 
 import scala.scalajs.js
-import scala.scalajs.js.|
 
 trait ReactiveElement[+Ref <: dom.Element]
 extends ReactiveChildNode[Ref]
@@ -226,18 +225,18 @@ with ParentNode[Ref] {
     *
     * For user vs Slot, it's basically last write wins, as is typical with "stealing".
     */
-  private var _appliedSlotName: String | Unit = ()
+  private var _appliedSlotName: js.UndefOr[String] = js.undefined
 
   /** If user explicitly overrides the slot we set via [[Slot]],
     * they manage it now, so we need to forget it.
     */
   private[laminar] def forgetAppliedSlotName(): Unit = {
-    _appliedSlotName = ()
+    _appliedSlotName = js.undefined
   }
 
   override private[laminar] def applySlot(
     debugParent: ParentNode.Base,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Unit = {
     slotName.fold {
       // Destination has no slot: clear only that we slot WE applied.
@@ -245,7 +244,7 @@ with ParentNode[Ref] {
         // Technically this CAN also clear the `slot` attribute set by the user manually,
         // but only if the user provided conflicting `slot :=` and `Slot()` instructions.
         DomApi.setAttribute(this, L.slot, value = null)
-        _appliedSlotName = ()
+        _appliedSlotName = js.undefined
       }
     } { newSlotName =>
       if (!_appliedSlotName.contains(newSlotName)) {

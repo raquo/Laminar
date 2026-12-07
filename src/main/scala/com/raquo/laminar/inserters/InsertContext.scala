@@ -52,7 +52,7 @@ import scala.scalajs.js.|
 final class InsertContext(
   val sentinelNode: SentinelNode,
   initialParentNode: ReactiveElement.Base,
-  initialSlotName: String | Unit
+  initialSlotName: js.UndefOr[String]
 ) {
 
   private var _currentParentNode: ReactiveElement.Base = initialParentNode
@@ -88,11 +88,11 @@ final class InsertContext(
     * result here, so that the inner inserter's future emissions (which read
     * this value) pick up the destination's slot.
     */
-  private var _currentSlotName: String | Unit = initialSlotName
+  private var _currentSlotName: js.UndefOr[String] = initialSlotName
 
-  def currentSlotName: String | Unit = _currentSlotName
+  def currentSlotName: js.UndefOr[String] = _currentSlotName
 
-  def setCurrentSlotName(newSlotName: String | Unit): Unit = {
+  def setCurrentSlotName(newSlotName: js.UndefOr[String]): Unit = {
     _currentSlotName = newSlotName
   }
 
@@ -240,7 +240,7 @@ final class InsertContext(
         owner = sentinelNode,
         newChild = trailingSentinel,
         referenceChildRef = lastNodeInDom,
-        slotName = () // comment nodes are never slotted
+        slotName = js.undefined // comment nodes are never slotted
       )
       _trailingSentinelNodeOpt = trailingSentinel
     }
@@ -540,7 +540,7 @@ object InsertContext {
   def unsafeMakeReservedSpotContext(
     sentinelNode: SentinelNode,
     initialParentNode: ReactiveElement.Base,
-    initialSlotName: String | Unit
+    initialSlotName: js.UndefOr[String]
   ): InsertContext = {
     // Unplaced (or raw-inserted) sentinels have no owner, so the content would never mount.
     if (!sentinelNode.maybeParent.contains(initialParentNode)) {

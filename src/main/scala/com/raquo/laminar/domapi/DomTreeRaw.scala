@@ -124,15 +124,15 @@ trait DomTreeRaw {
     }
   }
 
-  @inline private[laminar] def shadowRootHost(rootNode: dom.Node): dom.Node | Unit = {
+  @inline private[laminar] def shadowRootHost(rootNode: dom.Node): js.UndefOr[dom.Node] = {
     if (rootNode.nodeType == dom.Node.DOCUMENT_FRAGMENT_NODE) {
       // Only ShadowRoot subtype of DocumentFragment has a host property.
       // BUT – <a> elements do have a `host` field, but they contain the URL host.
       //       They go into the other branch, along with all other elements.
       // #TODO[OSS] upstream ShadowRoot type and its host field to scalajs-dom later
-      rootNode.asInstanceOf[js.Dynamic].host.asInstanceOf[dom.Node | Unit]
+      rootNode.asInstanceOf[js.Dynamic].host.asInstanceOf[js.UndefOr[dom.Node]]
     } else {
-      ()
+      js.undefined
     }
   }
 

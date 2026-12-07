@@ -5,7 +5,7 @@ import com.raquo.airstream.util.CallbackRegistry
 import com.raquo.laminar.nodes.{ChildNode, OwnerNode, ParentNode}
 import org.scalajs.dom
 
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 trait DomTree {
 
@@ -105,7 +105,7 @@ trait DomTree {
     parent: ParentNode.Base,
     owner: OwnerNode.Base,
     child: ChildNode.Base,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Boolean = {
     val nextParentAndOwner = Some((parent, owner))
     child.willSetParent(nextParentAndOwner) // unmount hooks see the element's old slot.
@@ -156,7 +156,7 @@ trait DomTree {
     owner: OwnerNode.Base,
     newChild: ChildNode.Base,
     referenceChildRef: dom.Node,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Boolean = {
     val nextParentAndOwner = Some((parent, owner))
     newChild.willSetParent(nextParentAndOwner)
@@ -186,7 +186,7 @@ trait DomTree {
     owner: OwnerNode.Base,
     newChild: ChildNode.Base,
     referenceChildRef: dom.Node,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Boolean = {
     val nextParentAndOwner = Some((parent, owner))
     newChild.willSetParent(nextParentAndOwner)
@@ -220,7 +220,7 @@ trait DomTree {
     owner: OwnerNode.Base,
     child: ChildNode.Base,
     index: Int,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Boolean = {
     var inserted = false
     val nextParentAndOwner = Some((parent, owner))
@@ -270,7 +270,7 @@ trait DomTree {
     owner: OwnerNode.Base,
     oldChild: ChildNode.Base,
     newChild: ChildNode.Base,
-    slotName: String | Unit
+    slotName: js.UndefOr[String]
   ): Boolean = {
     // Check what the DOM would refuse before the willSetParent-s: those unmount `oldChild`
     // (and maybe `newChild`), which can't be undone if the DOM then refuses.

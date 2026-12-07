@@ -99,7 +99,7 @@ class InserterInvariantSpec extends UnitSpec {
     val ctx = new InsertContext(
       sentinelNode = sentinelNode,
       initialParentNode = el,
-      initialSlotName = ()
+      initialSlotName = js.undefined
     )
 
     val a = span("a")
@@ -169,13 +169,13 @@ class InserterInvariantSpec extends UnitSpec {
     val sourceCtx = new InsertContext(
       sentinelNode = sourceSentinel,
       initialParentNode = el,
-      initialSlotName = ()
+      initialSlotName = js.undefined
     )
 
     def freshCtx(): InsertContext = new InsertContext(
       sentinelNode = new SentinelNode,
       initialParentNode = el,
-      initialSlotName = ()
+      initialSlotName = js.undefined
     )
 
     withClue("target's sentinel is already placed:") {

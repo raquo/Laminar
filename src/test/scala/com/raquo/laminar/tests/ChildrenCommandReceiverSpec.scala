@@ -11,6 +11,7 @@ import com.raquo.laminar.utils.UnitSpec
 import org.scalajs.dom
 
 import scala.collection.immutable
+import scala.scalajs.js
 
 class ChildrenCommandReceiverSpec extends UnitSpec {
 
@@ -438,8 +439,8 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
 
       // Drive the command inserter over a hand-built context so we can inspect its contentMap.
       val sentinelNode = new SentinelNode
-      DomApi.appendChild(parent = el, owner = el, child = sentinelNode, slotName = ())
-      val ctx = InsertContext.unsafeMakeReservedSpotContext(sentinelNode, initialParentNode = el, initialSlotName = ())
+      DomApi.appendChild(parent = el, owner = el, child = sentinelNode, slotName = js.undefined)
+      val ctx = InsertContext.unsafeMakeReservedSpotContext(sentinelNode, initialParentNode = el, initialSlotName = js.undefined)
       val inserter = children.command <-- commandBus.events
       inserter.unsafeRenderInContext(ctx, owner)
 
@@ -458,7 +459,7 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
         commandBus.writer.onNext(Append(span1))
         assert(ctx.contentMap.has(span1.ref))
         // Steal span1 into another parent, so replaceChild can no longer find it here.
-        DomApi.appendChild(parent = otherParent, owner = otherParent, child = span1, slotName = ())
+        DomApi.appendChild(parent = otherParent, owner = otherParent, child = span1, slotName = js.undefined)
         commandBus.writer.onNext(Replace(span1, span2))
         expectNode(el.ref, div of (sentinel, span of text0, sentinel))
         assert(!ctx.contentMap.has(span2.ref)) // never inserted -> never tracked
@@ -477,7 +478,7 @@ class ChildrenCommandReceiverSpec extends UnitSpec {
         commandBus.writer.onNext(Append(span3))
         assert(ctx.contentMap.has(span3.ref))
         // Steal span3 away; the Remove below then no-ops in the DOM.
-        DomApi.appendChild(parent = otherParent, owner = otherParent, child = span3, slotName = ())
+        DomApi.appendChild(parent = otherParent, owner = otherParent, child = span3, slotName = js.undefined)
         commandBus.writer.onNext(Remove(span3))
         assert(!ctx.contentMap.has(span3.ref)) // no longer ours -> dropped
         assert(span3.ref.parentNode == otherParent.ref) // thief undisturbed

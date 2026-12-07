@@ -8,7 +8,7 @@ import com.raquo.laminar.modifiers.{RenderableInserter, RenderableNode, Renderab
 import com.raquo.laminar.nodes.{ChildNode, ReactiveElement}
 import org.scalajs.dom
 
-import scala.scalajs.js.|
+import scala.scalajs.js
 
 /** Static inserter for a static list of nodes, optionally slotted.
   *
@@ -27,7 +27,7 @@ import scala.scalajs.js.|
   */
 class SlottableChildrenInserter(
   mutableNodes: laminar.Seq[ChildNode.Base],
-  slotName: String | Unit
+  slotName: js.UndefOr[String]
 ) extends StaticInserter with Slottable[SlottableChildrenInserter] {
 
   /** We don't want to depend arbitrarily on [[mutableNodes]]
@@ -92,7 +92,7 @@ object SlottableChildrenInserter {
     renderableNode: RenderableNode[Component]
   ): SlottableChildrenInserter = {
     val children = renderableNode.asNodeSeq(renderableSeq.toSeq(components))
-    new SlottableChildrenInserter(children, slotName = ())
+    new SlottableChildrenInserter(children, slotName = js.undefined)
   }
 
 }
