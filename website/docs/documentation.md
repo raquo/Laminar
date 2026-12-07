@@ -1359,7 +1359,9 @@ If you (or a third party library you're using) are adding or removing class name
 
 ### Other Composite Keys
 
-**`rel`** and **`role`** are two other space-separated attributes. Their API in Laminar is exactly identical to that of `cls` (see right above).
+**`rel`** is another space-separated attribute. Its API in Laminar is exactly identical to that of `cls` (see right above).
+
+**`role`** is a plain `String` attribute, not a composite one, because the order of roles matters. To specify fallback roles, list them in one string, e.g. `role := "switch checkbox"`.
 
 
 

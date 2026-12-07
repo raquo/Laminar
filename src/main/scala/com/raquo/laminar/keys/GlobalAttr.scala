@@ -18,7 +18,7 @@ import scala.scalajs.js.|
   * The latter are "global" within HTML only.
   *
   * [[GlobalAttr]] only includes attrs with simple values.
-  * Composite global attrs (e.g. `class`, `role`) are defined as [[CompositeAttr]] instead.
+  * Composite global attrs (e.g. `class`) are defined as [[CompositeAttr]] instead.
   *
   * @tparam V type of values that this Attribute can be set to
   */

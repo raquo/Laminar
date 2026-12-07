@@ -1,7 +1,7 @@
 package com.raquo.laminar.defs.complex
 
 import com.raquo.laminar.codecs.Codec
-import com.raquo.laminar.keys.{CompositeAttr, HtmlAttr}
+import com.raquo.laminar.keys.{CompositeAttr, GlobalAttr, HtmlAttr}
 import com.raquo.laminar.nodes.ReactiveElement
 
 trait ComplexGlobalKeys {
@@ -31,9 +31,15 @@ trait ComplexGlobalKeys {
     * semantics, such as p, rather than layering semantics on semantically
     * neutral elements, such as div role="paragraph".
     *
+    * To specify fallback roles, list them in one string, in order of preference,
+    * e.g. `role := "switch checkbox"`.
+    *
+    * Note: In Laminar, this is a plain attr rather than a composite one,
+    *       because token order matters for `role`.
+    *
     * See: [[http://www.w3.org/TR/role-attribute/#s_role_module_attributes @ W3.org]]
     */
-  lazy val role: CompositeAttr.Base = compositeAttr("role", separator = " ")
+  lazy val role: GlobalAttr[String] = GlobalAttr("role", Codec.stringAsIs)
 
   /**
     * This class of attributes, called custom data attributes, allows proprietary
