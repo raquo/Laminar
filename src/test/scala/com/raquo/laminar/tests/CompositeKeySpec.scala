@@ -473,4 +473,48 @@ class CompositeKeySpec extends UnitSpec {
       assert(el.ref.getAttribute("exportparts") == "always,static,external,inner: outer")
     }
   }
+
+  it("svg rel - works on SVG links") {
+    val relBus = new EventBus[String]
+
+    val link = svg.a(
+      svg.href := "https://example.com",
+      svg.rel := "noopener",
+      svg.rel <-- relBus.events
+    )
+    mount(svg.svg(link))
+
+    withClue("Static item:") {
+      assert(link.ref.getAttribute("rel") == "noopener")
+    }
+
+    withClue("Reactive item:") {
+      relBus.emit("noreferrer")
+      assert(link.ref.getAttribute("rel") == "noopener noreferrer")
+    }
+
+    withClue("Reactive item replaced:") {
+      relBus.emit("nofollow")
+      assert(link.ref.getAttribute("rel") == "noopener nofollow")
+    }
+  }
+
+  it("svg partAttr - works on SVG elements") {
+    val partBus = new EventBus[String]
+
+    val path = svg.path(
+      svg.partAttr := "icon",
+      svg.partAttr <-- partBus.events
+    )
+    mount(svg.svg(path))
+
+    withClue("Static item:") {
+      assert(path.ref.getAttribute("part") == "icon")
+    }
+
+    withClue("Reactive item:") {
+      partBus.emit("active")
+      assert(path.ref.getAttribute("part") == "icon active")
+    }
+  }
 }

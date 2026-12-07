@@ -8,7 +8,9 @@ import com.raquo.laminar.nodes.ReactiveElement
 
 import scala.scalajs.js.|
 
-// #TODO[Performance] Should we use classList for className attribute instead of splitting strings? That needs IE 10+ (also, complexity)
+// #Note[Perf] we don't use element.classList (instead of parsing strings) because:
+//  - it can't make arbitrary changes in one operation, causing multiple DOM writes / mutation observer events
+//  - it's generally slower, except in the simplest cases, and even the best win is only ~10%
 
 /** An attribute or property that we can add multiple values to,
   * often in the shape of space-separated strings, e.g. `class` (`cls` in Scala).
