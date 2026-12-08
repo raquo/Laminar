@@ -4,7 +4,7 @@ import com.raquo.airstream.core.Transaction
 import com.raquo.ew.JsMap
 import com.raquo.laminar
 import com.raquo.laminar.domapi.DomApi
-import com.raquo.laminar.modifiers.{RenderableInserter, RenderableNode, RenderableSeq}
+import com.raquo.laminar.modifiers.{RenderableCollection, RenderableInserter, RenderableNode}
 import com.raquo.laminar.nodes.{ChildNode, ReactiveElement}
 import org.scalajs.dom
 
@@ -88,10 +88,10 @@ object SlottableChildrenInserter {
 
   def noSlotName[Collection[_], Component](
     components: Collection[Component],
-    renderableSeq: RenderableSeq[Collection],
+    renderableColl: RenderableCollection[Collection],
     renderableNode: RenderableNode[Component]
   ): SlottableChildrenInserter = {
-    val children = renderableNode.asNodeSeq(renderableSeq.toSeq(components))
+    val children = renderableNode.asNodeSeq(renderableColl.toSeq(components))
     new SlottableChildrenInserter(children, slotName = js.undefined)
   }
 

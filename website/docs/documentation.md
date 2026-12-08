@@ -1017,9 +1017,21 @@ Finally, one important caveat when using observables of mutable collections: Air
 
 ### Rendering Custom Collections
 
-Out of the box, Laminar accepts any `collection.Seq`, `scala.Array`, `js.Array`, `ew.JsArray`, `ew.JsVector`, `Option`, and `js.UndefOr` wherever it expects a collection of things: as element children, as a group of modifiers or setters, in `children <--`, in `onMountInsert`, etc. (except for composite keys like `cls`: they accept `Seq`-s but not Arrays).
+Laminar accepts collections of things in many places: as element children, as a group of modifiers or setters, in `onMountInsert`, in `children <--`, etc. In most of these places, Laminar simply goes through the items one by one. For example, `div(listOfElementsOrModifiers)` applies each item to the `div`, in order.
 
-Laminar knows how to handle these types because they have implicit instances of the `RenderableSeq` typeclass. If you want Laminar to accept your own collection type in all of those contexts, define a `RenderableSeq` instance for it. For example, for cats' `NonEmptyList`, which is not a `Seq`:
+Out of the box, this works with:
+
+- **Sequences:** `collection.Seq`, `scala.Array`, `js.Array`, `ew.JsArray`, and `ew.JsVector`. These work everywhere, including in `children <--`.
+- **Optional values:** `Option` and `js.UndefOr`, as collections of zero or one items. These work everywhere except `children <--`, which is meant for lists of children. For a single optional child, use `child.maybe <--` instead.
+
+Composite keys like `cls` are an exception: they happen to accept `Seq`-s and `Option`-s, but not arrays.
+
+To make Laminar accept your own collection type, define an implicit instance of one of two typeclasses for it:
+
+- `RenderableCollection`, if your type holds at most one item, like `Option`. Laminar will accept it everywhere except in `children <--`. (`RenderableSeq` extends `RenderableCollection`.)
+- `RenderableSeq`, if your type is a sequence of any number of items. Laminar will accept it everywhere, including in `children <--`.
+
+Both typeclasses have the same two methods. For example, here's a `RenderableSeq` for cats' `NonEmptyList`, which is not a `Seq`:
 
 ```scala
 import com.raquo.laminar
@@ -1045,7 +1057,7 @@ div(
 )
 ```
 
-To support a custom collection type, prefer defining a `RenderableSeq` instance for it, as shown above, instead of defining your own implicit conversions from that collection to `Modifier`. Such conversions duplicate what Laminar already does.
+To support a custom collection type, prefer defining a `RenderableSeq` or `RenderableCollection` instance for it, as shown above, instead of defining your own implicit conversions from that collection to `Modifier`. Such conversions duplicate what Laminar already does in a worse way.
 
 
 ### Inserters

@@ -34,9 +34,9 @@ Why each conversion is where it is:
 
 Rules, all following from §6 and §7:
 
-- Put cheap, discriminating params (`RenderableSeq`, `RenderableNode`, `RenderableText`, …) first, and conversion-typed params (`A => X`) last (§6.3).
+- Put cheap, discriminating params (`RenderableCollection`, `RenderableNode`, `RenderableText`, …) first, and conversion-typed params (`A => X`) last (§6.3).
 - Generic fallback typeclass instances belong in the typeclass's companion object, not in an imported implicits trait (§7.7). Exception: the built-in `CompositeValueMapper` instances live in the imported `CompositeValueMapper.Implicits`, so e.g. a user's mapper in the companion of their own `Seq[String]` subtype would be shadowed by `StringSeqValueMapper` (Inferred, niche, §10).
-- Typeclasses that users may need to implement have `@implicitNotFound` messages that say how: `RenderableSeq`, `RenderableNode`, `RenderableText`, `RenderableInserter`.
+- Typeclasses that users may need to implement have `@implicitNotFound` messages that say how: `RenderableCollection`, `RenderableSeq`, `RenderableNode`, `RenderableText`, `RenderableInserter`.
 - Laminar's wildcard imports (`import com.raquo.laminar.api._`, `import com.raquo.laminar.api.L._`) may not be compatible with additional imports of the same implicits by name, e.g. `import com.raquo.laminar.api.L.textToTextNode` in an enclosing scope. In Scala 2, the two imports can make the name ambiguous, which silently disables that implicit, and other conversions then fail in confusing ways (§6.8). Keep this in mind for tests, docs examples, and user reports of 2.13-only errors.
 - Avoid overloading `<--` (and similar user-facing methods). Overloads add noise to compiler error messages for wrong types (§6.5). Prefer one generic method with typeclass params, and handle special cases through the typeclasses.
 
@@ -57,24 +57,31 @@ Rules, all following from §6 and §7:
 - `ArrayCollectionsSpec`: all array contexts, incl. inline `Array(...)` literals (also nested and mixed with binders), mixed setter types, runtime `Setter` checks (and that collections of non-setters stay plain modifiers), composite keys (§3), and one test per invariant collection type (`scala.Array`, `js.Array`, `ew.JsArray`, `ew.JsVector`) through a shared helper, so that this isn't seen as a `scala.Array`-only issue.
 - `ApiImportCollectionsSpec`: the same basics under `import com.raquo.laminar.api._` (§6.6).
 - `UserCollectionConversionSpec`: users' own conversions under both import styles (§6.3), whole-collection `RenderableNode` / `RenderableText` instances (§5.2), and a user's `RenderableText[Option[Int]]` (§4.4).
-- `OptionCollectionsSpec`: `Option` and `js.UndefOr` as collections: static children, setters (incl. runtime `Setter` type), `children <--` (§4).
-- `ChildrenReceiverSpec`: "Supports Option-s as Seq-s" (§4.3).
+- `OptionCollectionsSpec`: `Option` and `js.UndefOr` as collections: static children, setters (incl. runtime `Setter` type), `onMountInsert`, and that `children <--` rejects them (§4).
 
 
-## 2. Collections: `RenderableSeq`
+## 2. Collections: `RenderableCollection` and `RenderableSeq`
 
-Every Laminar API that accepts a collection is generic in `Collection[_]` and takes an implicit `RenderableSeq[Collection]` (`src/main/scala/com/raquo/laminar/modifiers/RenderableSeq.scala`). Built-in instances: `collection.Seq`, `scala.Array`, `js.Array`, `ew.JsArray`, `ew.JsVector`, `laminar.Seq`, `Option`, `js.UndefOr` (the last two are v18-only, §4). `RenderableSeq` is contravariant, so the `collection.Seq` instance also serves `List`, `Vector`, etc.
+Every Laminar API that accepts a collection is generic in `Collection[_]` and takes an implicit typeclass instance for it:
 
-`RenderableSeq` has two methods, and they are all Laminar needs from a collection:
+- `RenderableCollection[-Collection[_]]` (`src/main/scala/com/raquo/laminar/modifiers/RenderableCollection.scala`): required by static contexts. Has `toSeq` and `foreach`.
+- `RenderableSeq[-Collection[_]] extends RenderableCollection[Collection]`, with no extra methods: required by `children <--` only. It marks collections that are sequences of children, as opposed to `Option` / `js.UndefOr` (§4.3).
 
-| Feature | Code | Uses |
-|---|---|---|
-| `div(collection)` | `seqToModifier` | `foreach` |
-| `val s: Setter[Div] = collection` | `seqToSetter`, `setterSubtypeSeqToSetter` | `foreach` |
-| `children <-- ...` | `ChildrenInserter` | `toSeq` |
-| `onMountInsert`, slots | `componentSeqToInserter` → `SlottableChildrenInserter` | `toSeq` |
+Built-in instances, all in `object RenderableCollection` (§7.8):
 
-So users can support their own collection types by defining a `RenderableSeq` instance, no conversions needed (§5.1). The docs' "Rendering Custom Collections" section in `website/docs/documentation.md` says so.
+- `RenderableSeq`: `collection.Seq`, `scala.Array`, `js.Array`, `ew.JsArray`, `ew.JsVector`, `laminar.Seq`.
+- Only `RenderableCollection`: `Option`, `js.UndefOr` (§4).
+
+Both are contravariant, so the `collection.Seq` instance also serves `List`, `Vector`, etc.
+
+| Feature | Code | Requires | Uses |
+|---|---|---|---|
+| `div(collection)` | `seqToModifier` | `RenderableCollection` | `foreach` |
+| `val s: Setter[Div] = collection` | `seqToSetter`, `setterSubtypeSeqToSetter` | `RenderableCollection` | `foreach` |
+| `onMountInsert`, slots | `componentSeqToInserter` → `SlottableChildrenInserter` | `RenderableCollection` | `toSeq` |
+| `children <-- ...` | `ChildrenInserter` | `RenderableSeq` | `toSeq` |
+
+So users can support their own collection types by defining a `RenderableSeq` instance, no conversions needed (§5.1). For option-like types, which hold at most one item, they define a plain `RenderableCollection` instance instead, which `children <--` doesn't accept. The docs explain both. The docs' "Rendering Custom Collections" section in `website/docs/documentation.md` says so.
 
 **Invariant collections.** `scala.Array`, `js.Array`, `ew.JsArray`, `ew.JsVector` always had `RenderableSeq` instances. The gaps were places with a _fixed element type_, where invariance bites (Confirmed):
 
@@ -109,11 +116,13 @@ Composite keys (`cls`, `rel`, `partAttr`, …) only accept collections that have
 
 **Confirmed by the author:** treating `Option` (and `js.UndefOr`) as a 0-or-1 collection was meant to simplify the implementation, replacing the bespoke `Option` conversions with one `RenderableSeq` instance. Its effect on `children <--` was recognized as a consequence, but not intended. Other `RenderableSeq` contexts (`div(option)`, `onMountInsert`, slots, setters) come along with it, and that's fine. `cls(option)` has its own `StringOptionValueMapper`.
 
-**Barely documented:** "Rendering Custom Collections" lists `Option` / `js.UndefOr` among accepted collections, incl. in `children <--`, and the "Modifiers" / "Empty Nodes" sections mention `Option`-s of modifiers and elements via `seqToModifier`. The docs' "Optional children" section only mentions `child.maybe`.
+**Docs:** "Rendering Custom Collections" says `Option` / `js.UndefOr` work in every collection context except `children <--`. The "Modifiers" / "Empty Nodes" sections mention `Option`-s of modifiers and elements via `seqToModifier`. The "Optional children" section only mentions `child.maybe`.
 
 ### 4.3. `children <-- observableOfOption`
 
-**Decision (2026-12-07):** no special handling. `children <--` accepts `Option` / `js.UndefOr` sources and renders them with the general `ChildrenInserter`, like any other collection. `child.maybe <--` remains the documented way. `children <--` accepting `Option` is not a feature we need: it's a side effect of the `RenderableSeq` unification (§4.2). We keep it because removing or special-casing it would need `<--` overloads (§6.5) or extra typeclass machinery. Alternatives tried and dropped: §8.3.
+**Decision (2026-12-07):** `children <--` doesn't accept `Option` / `js.UndefOr`. `child.maybe <--` is the way to render an optional child. `Option` / `js.UndefOr` have `RenderableCollection` instances but not `RenderableSeq` ones, and `children <--` requires `RenderableSeq` (§2). This needs no `<--` overloads (§6.5). Its `@implicitNotFound` message points to `child.maybe <--`. Other contexts (`div(option)`, `onMountInsert`, slots, setters) keep accepting them. This never shipped in a release: v17 didn't accept it, and v18 milestones only did as a side effect of §4.2. Other alternatives: §8.3.
+
+**Planned:** `child.maybe <--` and `text.maybe <--` accepting `js.UndefOr` too: §4.5.
 
 ### 4.4. A user's own `RenderableText[Option[Int]]`
 
@@ -130,6 +139,24 @@ See §5.2 for the general case. Probe: `implicit val optIntText: RenderableText[
 | Controls without a user instance: `div(Option("s"))`, `div(Some(span("x")))` | renders | renders | renders | renders |
 
 So for static children and modifiers, an `Option` is always treated as 0 or 1 items, and a user's whole-`Option` text instance is ignored. It's only used where a `RenderableText` is required directly (`text <--`). Same as v17. Users who want their own formatting can call it explicitly (`div(optIntText.asString(opt))`) or wrap the value in their own type. The "Now" column is pinned by `UserCollectionConversionSpec`.
+
+
+### 4.5. Planned: `js.UndefOr` in `child.maybe <--` / `text.maybe <--`
+
+Today these only accept `Source[Option[...]]`. Probes (2026-12-07, both Scala versions, **Confirmed**):
+
+- **A higher-kinded `RenderableOpt[O[_]]` with `Source[O[C]]` doesn't work for `js.UndefOr`** unless the type is literally spelled `js.UndefOr[X]`. On Scala 3 the common `if (...) js.defined(x) else js.undefined` infers `Unit | X`, from which `O` can't be inferred. On 2.13, a type spelled `X | Unit` unifies `O` with `X | *`.
+- **What works:** an invariant typeclass over the whole source type, with the payload typeclass folded in, and one `<--` method:
+  - `trait MaybeNode[A]`, with `implicit def option[O, I](implicit ev: O <:< Option[I], rn: RenderableNode[I]): MaybeNode[O]` in its companion.
+  - Version-specific `undefOr[A, I](implicit ev: A <:< js.UndefOr[I], rn: RenderableNode[I]): MaybeNode[A]`. Scala 3 needs the bound `A >: Unit`, because there a plain `X` is a `js.UndefOr[X]`. On 2.13, `js.|` is a class, so no bound is needed.
+  - `def <--[A](source: Source[A])(implicit m: MaybeNode[A])`.
+  - Accepted: `Option`, `Some`, `None`, `js.UndefOr`, `js.undefined`, `Unit | X` from if / else, components. Rejected with the `@implicitNotFound` message: plain `X`, `List`, payloads without a `RenderableNode`.
+  - It must be invariant: a contravariant version on Scala 3 widened `A` to `X | Unit` and accepted plain `X`.
+- **Worse alternative:** a generic `RenderableOpt[A] { type Item }` plus a separate `RenderableNode[Item]` param. Its errors name the type variable (`RenderableNode[C] not found`), and 2.13 rejects `Val(None)` / `Val(js.undefined)`.
+- Such typeclasses aren't higher-kinded, so they can't extend `RenderableCollection`. `Option` / `js.UndefOr` would have one instance in each family.
+- **Static contexts can't accept `X | Unit`** (e.g. `div(x)` where `x` is inferred as `Unit | Div`), on either version. That needs a conversion from any type `A` guarded by an implicit, which risks §6.3 on 2.13. Workaround: annotate the value as `js.UndefOr[Div]`.
+
+Related, same probe: making `child <--` a single generic method (dropping the `Source[ChildNode.Base]` overload and `RichChildReceiver`) gives Scala 3 the `RenderableNode` `@implicitNotFound` message, instead of "Required: ChildNode[Node]". 2.13 already shows it. `RichChildrenReceiver` has a single method, so it can be folded into `object ChildrenReceiver`.
 
 
 ## 5. Users' own instances and conversions
@@ -164,7 +191,7 @@ def f[C[_], A](x: C[A]): C[A] = x
 val check: Int = f("b") // error: found Comparable[String], required Int
 ```
 
-So every implicit conversion taking a `Collection[A]` (`seqToModifier`, `seqToSetter`, `componentSeqToInserter`, …) is a candidate for strings and other non-collections with a one-param generic supertype. Only the `RenderableSeq[Collection]` lookup rules it out, because there's no `RenderableSeq[Comparable]`.
+So every implicit conversion taking a `Collection[A]` (`seqToModifier`, `seqToSetter`, `componentSeqToInserter`, …) is a candidate for strings and other non-collections with a one-param generic supertype. Only the `RenderableCollection[Collection]` lookup rules it out, because there's no `RenderableCollection[Comparable]`.
 
 ### 6.2. Implicit params are resolved left to right; conversion-typed params are nested conversion searches
 
@@ -302,15 +329,15 @@ Since Scala 3.6 (warnings in 3.5), when two givens / implicit values both match 
 
 **Confirmed:** implicits in lexical scope (imports, incl. `import L._`) are searched before the implicit scope (companion objects of the types involved), and the latter is only searched if the former finds nothing. With the prototype's generic `CompositeValueMapper` instances (§3) in `CompositeValueMapper.Implicits` (imported via `L._`), a user's `CompositeValueMapper[Nel[String]]` in `Nel`'s companion object was _silently ignored_ in favour of the generic one. Imported user mappers still won (more specific, no tie on priority). Moving the generic instances to `object CompositeValueMapper` fixed it.
 
-General lesson: generic fallback instances belong in the typeclass's companion object, not in an imported implicits trait, so they never shadow users' companion-object instances. `RenderableSeq` instances already followed this pattern.
+General lesson: generic fallback instances belong in the typeclass's companion object, not in an imported implicits trait, so they never shadow users' companion-object instances. `RenderableCollection` / `RenderableSeq` instances follow this pattern.
 
 ### 7.8. Implicit scope of a typeclass doesn't include its subtypes' companions
 
-Only relevant to the dropped `Option` routing prototype (§8.3) so far, but general. **Confirmed:** the implicit scope of `RenderableInserter[Span]` includes `RenderableInserter`'s companion (and those of `Span`'s parts), but not `RenderableNode`'s, even though `RenderableNode extends RenderableInserter`. So for plain Laminar nodes, `children <--` resolves `RenderableInserter.inserterRenderable: RenderableInserter[Inserter]` (nodes are `Inserter`-s, and the typeclass is contravariant), not `RenderableNode.nodeRenderable`. Conversely, the implicit scope of `RenderableNode[Span]` _does_ include `RenderableInserter`'s companion (a base class), so an implicit node instance in both companions makes `RenderableNode[Span]` ambiguous.
+This is why all built-in `RenderableSeq` instances live in `object RenderableCollection` (§2): a search for `RenderableCollection[List]` wouldn't see `object RenderableSeq`, while a search for `RenderableSeq[List]` does see its parent's companion. It also affected the dropped `Option` routing prototype (§8.3). **Confirmed:** the implicit scope of `RenderableInserter[Span]` includes `RenderableInserter`'s companion (and those of `Span`'s parts), but not `RenderableNode`'s, even though `RenderableNode extends RenderableInserter`. So for plain Laminar nodes, `children <--` resolves `RenderableInserter.inserterRenderable: RenderableInserter[Inserter]` (nodes are `Inserter`-s, and the typeclass is contravariant), not `RenderableNode.nodeRenderable`. Conversely, the implicit scope of `RenderableNode[Span]` _does_ include `RenderableInserter`'s companion (a base class), so an implicit node instance in both companions makes `RenderableNode[Span]` ambiguous.
 
 ### 7.9. Contravariant typeclasses overlap with generic instances
 
-`RenderableSeq[-Collection[_]]`, `RenderableText[-A]`, `RenderableInserter[-A]` and `CompositeValueMapper[-V]` are contravariant, so e.g. `CompositeValueMapper[collection.Seq[String]]` also serves `List[String]`, and a user's `RenderableText[Option[Int]]` also serves `Some[Int]` and `None.type`. A generic `CompositeValueMapper[C[String]]` (via `RenderableSeq[C]`, §3) would also match `List[String]` (via the contravariant `RenderableSeq[collection.Seq]`). This overlap needs priority or placement (§7.7) to resolve. Contravariance did not cause the divergences in §6.3.
+`RenderableCollection[-Collection[_]]`, `RenderableText[-A]`, `RenderableInserter[-A]` and `CompositeValueMapper[-V]` are contravariant, so e.g. `CompositeValueMapper[collection.Seq[String]]` also serves `List[String]`, and a user's `RenderableText[Option[Int]]` also serves `Some[Int]` and `None.type`. A generic `CompositeValueMapper[C[String]]` (via `RenderableSeq[C]`, §3) would also match `List[String]` (via the contravariant `RenderableSeq[collection.Seq]`). This overlap needs priority or placement (§7.7) to resolve. Contravariance did not cause the divergences in §6.3.
 
 
 ## 8. Decision log
@@ -350,7 +377,7 @@ B is v17 parity or better everywhere, with no known downside vs A on either Scal
 
 ### 8.3. `children <-- observableOfOption`: alternatives dropped
 
-Decision: §4.3. Prototypes all worked on both Scala versions, recorded in case this comes up again:
+Decision: §4.3. These prototypes were tried before it, when the goal was to route `Option` sources to `child.maybe` instead of rejecting them. All worked on both Scala versions:
 
 - **An `Option`-specific `<--` overload** routing to `child.maybe`, or rejecting with a sealed-trait implicit param annotated `@implicitNotFound("... Use child.maybe <-- instead")`. Dropped for the error messages (§6.5). Also can't cover `js.UndefOr` in Scala 3: `js.UndefOr[A]` is `A | Unit`, so a `Source[js.UndefOr[A]]` overload matches every source and makes every `children <--` call ambiguous. And `Option`-s of inserters wouldn't compile when routing.
 - **Routing inside the single method:** `private[laminar]` members `RenderableSeq.toOptionFn: Option[Collection[A] => Option[A]]` and `RenderableInserter.asRenderableNode: Option[RenderableNode[Component]]`, checked at runtime, no casts. Worked for `Option` and `js.UndefOr`, with unchanged error messages. But for plain nodes it needed the implicit `nodeRenderable` moved to `object RenderableInserter` (with `inserterRenderable` in a lower-priority trait outside it, §7.1), because of §7.8. Too much machinery for the gain.
@@ -383,6 +410,7 @@ So the three levels stay.
 
 ## 10. Open items
 
+- `js.UndefOr` in `child.maybe <--` / `text.maybe <--`, and single-method `child <--` / `children <--` (§4.5).
 - Document how a user's `RenderableText` / `RenderableNode` for a whole collection or `Option` interacts with Laminar (ignored for static children, §5.2, §4.4).
 - Generalize `CollectionCommand.ReplaceAll` to any `RenderableSeq` collection? (§2)
 - `Splittable` for `scala.Array` in Airstream, and the docs claim about `split` with `scala.Array` (§2).

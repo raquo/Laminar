@@ -42,10 +42,10 @@ with CompositeValueMapper.Implicits {
   implicit def seqToSetter[Collection[_], El <: ReactiveElement.Base](
     setters: Collection[Setter[El]]
   )(implicit
-    renderableSeq: RenderableSeq[Collection]
+    renderableColl: RenderableCollection[Collection]
   ): Setter[El] = {
     Setter { element =>
-      renderableSeq.foreach(setters)(_.apply(element))
+      renderableColl.foreach(setters)(_.apply(element))
     }
   }
 
@@ -149,10 +149,10 @@ object Implicits {
     implicit def setterSubtypeSeqToSetter[Collection[_], S <: Setter[El], El <: ReactiveElement.Base](
       setters: Collection[S]
     )(implicit
-      renderableSeq: RenderableSeq[Collection]
+      renderableColl: RenderableCollection[Collection]
     ): Setter[El] = {
       Setter { element =>
-        renderableSeq.foreach(setters)(_.apply(element))
+        renderableColl.foreach(setters)(_.apply(element))
       }
     }
 
@@ -160,10 +160,10 @@ object Implicits {
     implicit def seqToModifier[A, Collection[_], El <: ReactiveElement.Base](
       modifiers: Collection[A]
     )(implicit
-      renderableSeq: RenderableSeq[Collection], // Must come first, or Scala 2 can diverge in some edge cases (notes/Implicits.md §6.3).
+      renderableColl: RenderableCollection[Collection], // Must come first, or Scala 2 can diverge in some edge cases (notes/Implicits.md §6.3).
       asModifier: A => Modifier[El]
     ): Modifier[El] = {
-      Modifier(element => renderableSeq.foreach(modifiers)(asModifier(_).apply(element)))
+      Modifier(element => renderableColl.foreach(modifiers)(asModifier(_).apply(element)))
     }
   }
 
@@ -194,10 +194,10 @@ object Implicits {
     implicit def componentSeqToInserter[Collection[_], Component](
       components: Collection[Component]
     )(implicit
-      renderableSeq: RenderableSeq[Collection],
+      renderableColl: RenderableCollection[Collection],
       renderableNode: RenderableNode[Component]
     ): SlottableChildrenInserter = {
-      SlottableChildrenInserter.noSlotName(components, renderableSeq, renderableNode)
+      SlottableChildrenInserter.noSlotName(components, renderableColl, renderableNode)
     }
   }
 

@@ -93,7 +93,9 @@ trait LaminarAliases {
 
   type RenderableSeq[-Collection[_]] = modifiers.RenderableSeq[Collection]
 
-  @inline def RenderableSeq: modifiers.RenderableSeq.type = modifiers.RenderableSeq
+  type RenderableCollection[-Collection[_]] = modifiers.RenderableCollection[Collection]
+
+  @inline def RenderableCollection: modifiers.RenderableCollection.type = modifiers.RenderableCollection
 
   //
   // Lifecycle

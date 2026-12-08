@@ -1015,27 +1015,4 @@ class ChildrenReceiverSpec extends UnitSpec {
     )
   }
 
-  it("Supports Option-s as Seq-s") {
-    val childBus = new EventBus[Option[ChildNode.Base]]
-    val childSource = childBus.events
-
-    mount(div("Hello, ", children <-- childSource))
-    expectNode(div.of("Hello, ", sentinel))
-
-    withClue("First event:") {
-      childBus.writer.onNext(Some(span(text1)))
-      expectNode(div.of("Hello, ", sentinel, span of text1, sentinel))
-    }
-
-    withClue("Second event, changing node type (span->div):") {
-      childBus.writer.onNext(Some(div(text2)))
-      expectNode(div.of("Hello, ", sentinel, div of text2, sentinel))
-    }
-
-    withClue("None:") {
-      childBus.writer.onNext(None)
-      expectNode(div.of("Hello, ", sentinel, sentinel))
-    }
-  }
-
 }

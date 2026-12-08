@@ -5,8 +5,8 @@ import com.raquo.laminar.utils.UnitSpec
 
 import scala.scalajs.js
 
-/** `Option` and `js.UndefOr` have `RenderableSeq` instances, so Laminar treats them as
-  * collections of 0 or 1 items wherever it accepts a collection. See notes/Implicits.md.
+/** `Option` and `js.UndefOr` are collections of 0 or 1 items in static contexts, but
+  * not in `children <--`, where `child.maybe <--` is the way. See notes/Implicits.md §4.
   */
 class OptionCollectionsSpec extends UnitSpec {
 
@@ -71,55 +71,42 @@ class OptionCollectionsSpec extends UnitSpec {
     )
   }
 
-  it("children <-- options of components, and js.UndefOr-s") {
+  it("onMountInsert: options of components, and js.UndefOr-s") {
     val tracker = createEventTracker()
-    val compBus = new EventBus[Option[Comp]]
-    val undefOrBus = new EventBus[js.UndefOr[Span]]
+    val comp = Comp(tracker.createSpan("comp"))
+    val undefOrComp: js.UndefOr[Comp] = Comp(tracker.createSpan("undef-or"))
+    tracker.clear()
 
     mount(
       div(
-        children <-- compBus.events,
-        children <-- undefOrBus.events
+        onMountInsert(_ => Some(comp)),
+        onMountInsert(_ => undefOrComp),
+        onMountInsert(_ => Option.empty[Comp])
       )
     )
 
-    withClue("Defined: both items mount:") {
-      val comp = Comp(tracker.createSpan("comp"))
-      val undefOrSpan = tracker.createSpan("undef-or")
-      tracker.clear()
-      compBus.emit(Some(comp))
-      undefOrBus.emit(undefOrSpan)
-      tracker.assertEvents(
-        _.mounted("comp"),
-        _.mounted("undef-or")
-      ).clear()
-      expectNode(
-        div.of(
-          sentinel,
-          span of "comp",
-          sentinel,
-          sentinel,
-          span of "undef-or",
-          sentinel
-        )
-      )
-    }
+    tracker.assertEvents(
+      _.mounted("comp"),
+      _.mounted("undef-or")
+    ).clear()
 
-    withClue("Empty: both items unmount, only sentinels remain:") {
-      compBus.emit(None)
-      undefOrBus.emit(js.undefined)
-      tracker.assertEvents(
-        _.unmounted("comp"),
-        _.unmounted("undef-or")
-      ).clear()
-      expectNode(
-        div.of(
-          sentinel,
-          sentinel,
-          sentinel,
-          sentinel
-        )
+    expectNode(
+      div.of(
+        sentinel,
+        span of "comp",
+        sentinel,
+        sentinel,
+        span of "undef-or",
+        sentinel,
+        sentinel, // empty Option
+        sentinel
       )
-    }
+    )
+  }
+
+  it("children <-- does not accept Option or js.UndefOr") {
+    assertTypeError("div(children <-- Val(Option(span())))")
+    assertTypeError("div(children <-- Val(js.defined(span())))")
+    assertTypeError("div(children <-- Val(Option(Comp(span()))))")
   }
 }
