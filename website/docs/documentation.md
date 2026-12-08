@@ -30,6 +30,7 @@ title: Documentation
     * [Splitting Individual Items](#splitting-individual-items)
     * [Performant Children Rendering – children.command](#performant-children-rendering--childrencommand)
   * [Rendering Mutable Collections](#rendering-mutable-collections)
+  * [Rendering Custom Collections](#rendering-custom-collections)
   * [Inserters](#inserters)
   * [Binding Observables](#binding-observables)
   * [Other Binders](#other-binders)
@@ -278,7 +279,7 @@ div(
 )
 ```
 
-`Implicits.optionToModifier` performs a similar conversion for `Option[Modifier[A]]`. We also have `emptyMod`, a universal Modifier that does nothing, for when you don't want to wrap your stuff in Option-s.
+`Implicits.seqToModifier` works the same way for `Option[Modifier[A]]`, and for other collections, see [Rendering Custom Collections](#rendering-custom-collections). We also have `emptyMod`, a universal Modifier that does nothing, for when you don't want to wrap your stuff in Option-s.
 
 Modifiers are applied in the order in which they're passed to the element, so in terms of children ordering what you see in your code is what you get in the resulting DOM.
 
@@ -304,7 +305,7 @@ div("Features — not bugs") // `—` instead of `&emdash;`
 
 ### Empty Nodes
 
-Thanks to the `nodeOptionToModifier` implicit mentioned above, you can use `Option[ReactiveElement]` where a `Modifier` is expected, but in other cases you might not want to deal with Option's boxing.  
+Thanks to the `seqToModifier` implicit mentioned above, you can use `Option[ReactiveElement]` where a `Modifier` is expected, but in other cases you might not want to deal with Option's boxing.  
 
 And so, an empty DOM node can be created with... `emptyNode`.
 
@@ -1012,6 +1013,39 @@ And that's about it. As you see, there isn't much reason to resort to mutable ty
 Laminar doesn't just support rendering mutable collections for the rare cases when it matters for performance, but also to reduce the mutable-to-immutable conversion overhead when consuming APIs that return mutable arrays, such as Scala 3 enums `values()` method, or the many JS APIs that return `js.Array`.
 
 Finally, one important caveat when using observables of mutable collections: Airstream's `distinct` operator only works properly with immutable values. If you emit the same mutated instance multiple times in a row, `distinct` will simply filter out the subsequent events because it remembers the last emitted event by reference, and if you mutate that reference, you're mutating both the "next event" and the "previous event" values that this operator compares internally, so `distinct` will never see what it would consider to be a distinct update.
+
+
+### Rendering Custom Collections
+
+Out of the box, Laminar accepts any `collection.Seq`, `scala.Array`, `js.Array`, `ew.JsArray`, `ew.JsVector`, `Option`, and `js.UndefOr` wherever it expects a collection of things: as element children, as a group of modifiers or setters, in `children <--`, in `onMountInsert`, etc. (except for composite keys like `cls`: they accept `Seq`-s but not Arrays).
+
+Laminar knows how to handle these types because they have implicit instances of the `RenderableSeq` typeclass. If you want Laminar to accept your own collection type in all of those contexts, define a `RenderableSeq` instance for it. For example, for cats' `NonEmptyList`, which is not a `Seq`:
+
+```scala
+import com.raquo.laminar
+
+implicit val nelRenderable: RenderableSeq[NonEmptyList] =
+  new RenderableSeq[NonEmptyList] {
+    override def toSeq[A](nel: NonEmptyList[A]): laminar.Seq[A] = {
+      laminar.Seq.from(nel.toList)
+    }
+    override def foreach[A](nel: NonEmptyList[A])(f: A => Unit): Unit = {
+      f(nel.head)
+      nel.tail.foreach(f)
+    }
+  }
+
+val items: NonEmptyList[String] = ???
+val itemsSignal: Signal[NonEmptyList[String]] = ???
+
+div(
+  items, // renders each string as a text node
+  items.map(cls(_)), // applies each modifier
+  children <-- itemsSignal.map(_.map(item => span(item))), // etc.
+)
+```
+
+To support a custom collection type, prefer defining a `RenderableSeq` instance for it, as shown above, instead of defining your own implicit conversions from that collection to `Modifier`. Such conversions duplicate what Laminar already does.
 
 
 ### Inserters
@@ -2297,9 +2331,9 @@ div(
 
 Essentially `onMountInsert` is to `Inserter` what `onMountBind` is to `Binder`, and what `onMountCallback` is to `() => Unit`.
 
-Thus, the callback can return any `Inserter`, including those created by modifiers `children <-- ???`, `children.command <-- ???`, `child <-- ???`, `child.maybe <-- ???`, and `text <-- ???`.
+Thus, the callback can return any `Inserter`, including regular elements, as well as dynamic inserters like `children <-- ???`, `children.command <-- ???`, `child <-- ???`, `child.maybe <-- ???`, and `text <-- ???`.
 
-We also have implicit conversions defined in `Implicits.LowPriorityImplicits` that let you return an individual element or a collection of elements from the onMountInsert callback – they would be converted into an Inserter.
+We also have implicit conversions defined in `Implicits.LowestPriorityImplicits` that let you return a collection of elements or components, or an individual component, from the onMountInsert callback – they would be converted into an Inserter.
 
 So why does `onMountInsert` need to exist, and why doesn't Laminar allow us to put `child <-- childStream` into `onMountBind`?
 

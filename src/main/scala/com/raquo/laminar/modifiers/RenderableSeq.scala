@@ -3,10 +3,12 @@ package com.raquo.laminar.modifiers
 import com.raquo.ew.{JsArray, JsVector}
 import com.raquo.laminar
 
+import scala.annotation.implicitNotFound
 import scala.scalajs.js
 
 // #TODO[API] - this seems similar to trait Splittable in Airstream – should we try to unify these? Perhaps in com.raquo.ew? Name SeqLike? Do they handle mutable values the same?
 // #TODO[Naming] - LSeq + RenderableSeq?   RenderableSeq + IsRenderableSeq? // #nc
+@implicitNotFound("Implicit instance of RenderableSeq[${Collection}] not found. To use `${Collection}`, convert it to one of the supported collections, or define an implicit RenderableSeq[${Collection}] instance for it (see \"Rendering Custom Collections\" in Laminar docs).")
 trait RenderableSeq[-Collection[_]] {
 
   def toSeq[A](values: Collection[A]): laminar.Seq[A]

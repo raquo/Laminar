@@ -8,6 +8,10 @@ import com.raquo.laminar.modifiers._
 import com.raquo.laminar.nodes._
 import org.scalajs.dom
 
+/** Laminar's implicit conversions, in three priority levels: this trait,
+  * [[Implicits.LowPriorityImplicits]] and [[Implicits.LowestPriorityImplicits]].
+  * See notes/Implicits.md §1 for why each conversion is where it is.
+  */
 trait Implicits
 extends ImplicitsPlatformSpecific
 with Implicits.LowPriorityImplicits
@@ -28,21 +32,13 @@ with CompositeValueMapper.Implicits {
     EventProcessor.empty(eventProp)
   }
 
-  /** Convert primitive renderable values (strings, numbers, booleans, etc.) to text nodes */
-  implicit def textToTextNode[A](value: A)(implicit r: RenderableText[A]): TextNode = {
-    TextNode(value)(using r)
-  }
-
-  /** Convert a custom component to Laminar DOM node */
-  implicit def componentToNode[A](component: A)(implicit r: RenderableNode[A]): ChildNode.Base = {
-    r.asNode(component)
-  }
-
   //
   // -- Methods to convert collections of Setter[El] to a single Setter[El] --
   //
 
-  /** Combine a js.Array of [[Setter]]-s into a single [[Setter]] that applies them all. */
+  /** Combine a collection of [[Setter]]-s into a single [[Setter]] that applies them all. */
+  // #Note: Scala 2 also needs this for inline `Array(...)` literals of non-setters,
+  //  e.g. `div(Array("a", "b"))` (notes/Implicits.md §6.7).
   implicit def seqToSetter[Collection[_], El <: ReactiveElement.Base](
     setters: Collection[Setter[El]]
   )(implicit
@@ -57,43 +53,6 @@ with CompositeValueMapper.Implicits {
   // This can only be implemented with significant caveats, I think. See https://gitter.im/Laminar_/Lobby?at=631a58b4cf6cfd27af7c96b4
   // implicit def seqToBinder[El <: ReactiveElement.Base](binders: collection.Seq[Binder[El]]): Binder[El] = {
   //   Binder[El] { ??? }
-  // }
-
-  // -- Methods to convert collections of Modifier[El]-like things to Modifier[El] --
-
-  /** Create a modifier that applies each of the modifiers in a seq */
-  implicit def seqToModifier[A, Collection[_], El <: ReactiveElement.Base](
-    modifiers: Collection[A]
-  )(implicit
-    asModifier: A => Modifier[El],
-    renderableSeq: RenderableSeq[Collection]
-  ): Modifier[El] = {
-    Modifier(element => renderableSeq.foreach(modifiers)(asModifier(_).apply(element)))
-  }
-
-  // The various collection-to-modifier conversions below are cheaper and better equivalents of
-  // collection-to-inserter modifiers found in the `LowPriorityImplicits` trait below.
-  // We have a test that will fail should the priority of implicits be wrong.
-  // #Note ^^ That comment is outdated as of v17. We have a test that ensures that the selected
-  //  implicits don't create unnecessary subscriptions, but the implicits in LowPriorityImplicits
-  //  don't do that anymore, so the test does not catch using them. But, that is also not a problem.
-  // #TODO[Elegance] We should simplify the implicits even further
-  //  - I think `nodeOptionToModifier` and `nodeSeqToModifier` are not needed anymore
-  //  - Possibly other non-Component versions of the things in LowPriorityImplicits as well
-  //  - But then we should probably move that Component stuff out of LowPriorityImplicits,
-  //    I hope we don't get any conflicts. I'll leave this for v18.
-
-  // -- Methods to convert collections of nodes to modifiers --
-
-  // #Note: the case of Collection[Component] is covered by `seqToModifier` above
-  // implicit def nodeSeqToModifier[Collection[_]](
-  //   nodes: Collection[ChildNode.Base]
-  // )(implicit
-  //   renderableSeq: RenderableSeq[Collection]
-  // ): Modifier.Base = {
-  //   Modifier { element =>
-  //     renderableSeq.foreach(nodes)(_.apply(element))
-  //   }
   // }
 
   // -- IDE helpers ---
@@ -167,18 +126,53 @@ object Implicits {
     @inline def -->(onNext: V => Unit): EventListener[Ev, V] = processor --> onNext
   }
 
-  /** Implicit conversions from X to Inserter are primarily needed for
-    * `onMountInsert`, but they are relatively expensive compared to simpler
-    * alternatives when a mere Modifier would suffice. And so, the conversions
-    * below are de-prioritized.
+  /** Conversions to nodes, setters and modifiers that rank below [[Implicits.seqToSetter]].
     *
-    * #Note: Prior to v17, these conversions involved dynamic inserters with
-    *  inefficient implementations like `children <-- Val(nodes.toList)`.
-    *  Now, they use static inserters, and don't have such a significant
-    *  inefficiency.
-    * #TODO Simplify this! See the other #TODO comment above about moving stuff out of LowPriorityImplicits.
+    * #Note: These must stay in one trait: they win over each other by specificity,
+    *  which a lower-priority trait would turn into ambiguity (notes/Implicits.md §1, §7.2).
     */
-  trait LowPriorityImplicits {
+  trait LowPriorityImplicits extends LowestPriorityImplicits {
+
+    /** Convert primitive renderable values (strings, numbers, booleans, etc.) to text nodes */
+    implicit def textToTextNode[A](value: A)(implicit r: RenderableText[A]): TextNode = {
+      TextNode(value)(using r)
+    }
+
+    /** Convert a custom component to Laminar DOM node */
+    implicit def componentToNode[A](component: A)(implicit r: RenderableNode[A]): ChildNode.Base = {
+      r.asNode(component)
+    }
+
+    /** Same as [[Implicits.seqToSetter]], but for invariant collections (e.g. `Array`)
+      * whose element type is a Setter subtype, e.g. `Array[CompositeKeySetter[...]]`.
+      */
+    implicit def setterSubtypeSeqToSetter[Collection[_], S <: Setter[El], El <: ReactiveElement.Base](
+      setters: Collection[S]
+    )(implicit
+      renderableSeq: RenderableSeq[Collection]
+    ): Setter[El] = {
+      Setter { element =>
+        renderableSeq.foreach(setters)(_.apply(element))
+      }
+    }
+
+    /** Create a modifier that applies each of the modifiers in a seq */
+    implicit def seqToModifier[A, Collection[_], El <: ReactiveElement.Base](
+      modifiers: Collection[A]
+    )(implicit
+      renderableSeq: RenderableSeq[Collection], // Must come first, or Scala 2 can diverge in some edge cases (notes/Implicits.md §6.3).
+      asModifier: A => Modifier[El]
+    ): Modifier[El] = {
+      Modifier(element => renderableSeq.foreach(modifiers)(asModifier(_).apply(element)))
+    }
+  }
+
+  /** Conversions to Inserter, for contexts that require one: `onMountInsert` and
+    * Web Component slots. Elsewhere, cheaper conversions to Modifier win.
+    *
+    * #Note: These can't move to `object Inserter` (notes/Implicits.md §8.4).
+    */
+  trait LowestPriorityImplicits {
 
     // -- Specialized methods for onMountInsert and Web Component Slot.apply --
 
@@ -193,13 +187,9 @@ object Implicits {
       SlottableChildInserter.noSlotName(r.asNode(component))
     }
 
-    /** This is only used when:
-      *  - onMountInsert's callback returns a Seq of elements of a single element, or
-      *  - One of the items passed to Web Components Slot.apply is a Seq of elements.
-      *
-      * In those contexts, we need an Inserter (or Inserter & Slottable), and aside from
-      * this low-priority conversion, we only have [[seqToModifier]] which gives us an
-      * arbitrary Modifier – no other way to get an Inserter implicitly right now.
+    /** This is only used when an Inserter is required for a collection of components:
+      * when `onMountInsert`'s callback returns one, or when it's passed to Web Component
+      * `Slot.apply`. Regular code uses higher-priority [[seqToModifier]].
       */
     implicit def componentSeqToInserter[Collection[_], Component](
       components: Collection[Component]

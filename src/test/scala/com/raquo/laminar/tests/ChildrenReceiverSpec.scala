@@ -1031,6 +1031,11 @@ class ChildrenReceiverSpec extends UnitSpec {
       childBus.writer.onNext(Some(div(text2)))
       expectNode(div.of("Hello, ", sentinel, div of text2, sentinel))
     }
+
+    withClue("None:") {
+      childBus.writer.onNext(None)
+      expectNode(div.of("Hello, ", sentinel, sentinel))
+    }
   }
 
 }
