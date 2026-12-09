@@ -1,7 +1,7 @@
 package com.raquo.laminar.inserters
 
 import com.raquo.airstream.core.Observable
-import com.raquo.laminar.modifiers.RenderableText
+import com.raquo.laminar.modifiers.{RenderableOpt, RenderableText}
 import com.raquo.laminar.nodes.TextNode
 
 import scala.scalajs.js
@@ -40,15 +40,16 @@ object ChildTextInserter {
     )
   }
 
-  def option[Component](
-    textSource: Observable[Option[Component]],
-    renderable: RenderableText[Component]
+  def option[Opt[_], Component](
+    textSource: Observable[Opt[Component]],
+    renderableOpt: RenderableOpt[Opt],
+    renderableText: RenderableText[Component]
   ): DynamicInserter = {
     DynamicInserter(
       insertFn = (ctx, owner) => {
         var maybeTextNode: js.UndefOr[TextNode] = js.undefined
         textSource.foreach { newValueOpt =>
-          newValueOpt.fold {
+          renderableOpt.fold(newValueOpt) {
             // Note: `maybeTextNode` is reset on re-mount, so we can't rely entirely on that:
             // `ctx.contentMap` on the other hand is reliable as long as nothing else steals
             // the TextNode that we create here. For now this is a safe assumption because we
@@ -68,7 +69,7 @@ object ChildTextInserter {
             }
           } { newValue =>
             // Switching to Some(textLike)
-            val newText = renderable.asString(newValue)
+            val newText = renderableText.asString(newValue)
             maybeTextNode.fold {
               // Switching from None to Some(textLike) – create the text node
               val newTextNode = new TextNode(newText)

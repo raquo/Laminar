@@ -1022,16 +1022,18 @@ Laminar accepts collections of things in many places: as element children, as a 
 Out of the box, this works with:
 
 - **Sequences:** `collection.Seq`, `scala.Array`, `js.Array`, `ew.JsArray`, and `ew.JsVector`. These work everywhere, including in `children <--`.
-- **Optional values:** `Option` and `js.UndefOr`, as collections of zero or one items. These work everywhere except `children <--`, which is meant for lists of children. For a single optional child, use `child.maybe <--` instead.
+- **Optional values:** `Option` and `js.UndefOr`, as collections of zero or one items, and in `child.maybe <--` and `text.maybe <--`. They don't work in `children <--`, which is meant for lists of children. For a single optional child, use `child.maybe <--` instead.
 
 Composite keys like `cls` are an exception: they happen to accept `Seq`-s and `Option`-s, but not arrays.
 
 To make Laminar accept your own collection type, define an implicit instance of one of two typeclasses for it:
 
-- `RenderableCollection`, if your type holds at most one item, like `Option`. Laminar will accept it everywhere except in `children <--`. (`RenderableSeq` extends `RenderableCollection`.)
-- `RenderableSeq`, if your type is a sequence of any number of items. Laminar will accept it everywhere, including in `children <--`.
+- `RenderableSeq`, if your type is a sequence of any number of items. Laminar will accept it everywhere `Seq` works, including in `children <--`.
+- `RenderableOpt`, if your type holds at most one item, like `Option`. Laminar will accept it everywhere `Option` works, including in `child.maybe <--` and `text.maybe <--`, but not in `children <--`.
 
-Both typeclasses have the same two methods. For example, here's a `RenderableSeq` for cats' `NonEmptyList`, which is not a `Seq`:
+Both extend the `RenderableCollection` typeclass, which you don't need to implement directly.
+
+For example, here's a `RenderableSeq` for cats' `NonEmptyList`, which is not a `Seq`. It needs both of its methods:
 
 ```scala
 import com.raquo.laminar
@@ -1057,7 +1059,40 @@ div(
 )
 ```
 
-To support a custom collection type, prefer defining a `RenderableSeq` or `RenderableCollection` instance for it, as shown above, instead of defining your own implicit conversions from that collection to `Modifier`. Such conversions duplicate what Laminar already does in a worse way.
+And here's a `RenderableOpt` for your own optional type. You only need to implement `toJsUndefOr`:
+
+```scala
+import scala.scalajs.js
+
+sealed trait Maybe[+A]
+case class Just[+A](value: A) extends Maybe[A]
+case object Empty extends Maybe[Nothing]
+
+object Maybe {
+  // In the companion object, so you don't need to import it.
+  implicit val maybeRenderable: RenderableOpt[Maybe] =
+    new RenderableOpt[Maybe] {
+      override def toJsUndefOr[A](value: Maybe[A]): js.UndefOr[A] = value match {
+        case Just(v) => v
+        case Empty => js.undefined
+      }
+    }
+}
+
+val maybeName: Maybe[String] = ???
+val maybeNameSignal: Signal[Maybe[String]] = ???
+
+div(
+  maybeName, // renders the string as a text node, or nothing
+  text.maybe <-- maybeNameSignal,
+  child.maybe <-- maybeNameSignal.map {
+    case Just(name) => Just(b(name))
+    case Empty => Empty
+  }
+)
+```
+
+To support a custom collection type, prefer defining a `RenderableSeq` or `RenderableOpt` instance for it, as shown above, instead of defining your own implicit conversions from that collection to `Modifier`. Such conversions duplicate what Laminar already does in a worse way.
 
 
 ### Inserters

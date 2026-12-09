@@ -582,6 +582,82 @@ class RenderableSpec extends UnitSpec {
     )
   }
 
+  it("child <-- and child.maybe <-- apply the user's implicit conversions to elements") {
+    import scala.language.implicitConversions
+
+    class Foo(val label: String)
+
+    implicit def fooToDiv(foo: Foo): Div = div(foo.label)
+
+    val bus = new EventBus[Int]
+
+    val el = div(
+      child <-- bus.events.map(i => new Foo(s"foo-$i")),
+      child <-- bus.events.map {
+        case 0 => new Foo("mixed-foo")
+        case _ => "mixed-text"
+      },
+      child.maybe <-- bus.events.map(i => Some(new Foo(s"some-foo-$i"))),
+      child.maybe <-- bus.events.map {
+        case 0 => None
+        case _ => Some(new Foo("maybe-foo"))
+      },
+      child.maybe <-- bus.events.map {
+        case 0 => js.undefined
+        case _ => js.defined(new Foo("undef-or-foo"))
+      }
+    )
+
+    mount(el)
+
+    withClue("Emit 0:") {
+      bus.emit(0)
+
+      expectNode(
+        div of (
+          sentinel,
+          div of "foo-0",
+          sentinel,
+          div of "mixed-foo",
+          sentinel,
+          div of "some-foo-0",
+          sentinel,
+          sentinel, // None
+          sentinel,
+          sentinel // js.undefined
+        )
+      )
+    }
+
+    withClue("Emit 1:") {
+      bus.emit(1)
+
+      expectNode(
+        div of (
+          sentinel,
+          div of "foo-1",
+          sentinel,
+          "mixed-text",
+          sentinel,
+          div of "some-foo-1",
+          sentinel,
+          div of "maybe-foo",
+          sentinel,
+          div of "undef-or-foo"
+        )
+      )
+    }
+  }
+
+  it("child <-- and child.maybe <-- do not accept values without RenderableNode") {
+    assertTypeError("div(child <-- Val(new Object()))")
+    // Typed sources of text-like values need `text <--`
+    assertTypeError("val s: EventStream[String] = EventStream.empty; div(child <-- s)")
+    assertTypeError("val s: EventStream[Int] = EventStream.empty; div(child <-- s)")
+    assertTypeError("div(child <-- Val(List(span())))")
+    assertTypeError("div(child.maybe <-- Val(Option(new Object())))")
+  }
+
   it("RenderableText with child.maybe") {
 
     val bus = new EventBus[Int]

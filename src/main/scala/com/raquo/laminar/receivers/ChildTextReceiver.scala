@@ -11,12 +11,12 @@ object ChildTextReceiver {
 
   val maybe: ChildTextOptionReceiver.type = ChildTextOptionReceiver
 
-  def <--(textSource: Source[String]): DynamicInserter = {
-    ChildTextInserter(textSource.toObservable, RenderableText.stringRenderable)
-  }
-
-  def <--[TextLike](textSource: Source[TextLike])(implicit renderable: RenderableText[TextLike]): DynamicInserter = {
-    if (renderable == RenderableText.textNodeRenderable) {
+  def <--[TextLike](
+    textSource: Source[TextLike]
+  )(implicit
+    renderableText: RenderableText[TextLike]
+  ): DynamicInserter = {
+    if (renderableText == RenderableText.textNodeRenderable) {
       // #Note: Special case: since we already have TextNode-s, using them in ChildTextInserter would be
       //  inefficient, so we redirect this case to ChildInserter (child <-- textSource) instead.
       // #Note: this is also relevant for correctness in the face of text nodes stealing – see similar
@@ -30,7 +30,7 @@ object ChildTextReceiver {
         initialSlotName = js.undefined
       )
     } else {
-      ChildTextInserter(textSource.toObservable, renderable)
+      ChildTextInserter(textSource.toObservable, renderableText)
     }
   }
 

@@ -1,24 +1,25 @@
 package com.raquo.laminar.receivers
 
-import com.raquo.airstream.core.{Observable, Source}
+import com.raquo.airstream.core.Source
 import com.raquo.laminar.inserters.{ChildInserter, ChildTextInserter, DynamicInserter}
-import com.raquo.laminar.modifiers.{RenderableNode, RenderableText}
+import com.raquo.laminar.modifiers.{RenderableNode, RenderableOpt, RenderableText}
 import com.raquo.laminar.nodes.{CommentNode, TextNode}
 
 import scala.scalajs.js
 
 object ChildTextOptionReceiver {
 
-  def <--(textOptSource: Source[Option[String]]): DynamicInserter = {
-    <--[String](textOptSource)(using RenderableText.stringRenderable)
-  }
-
-  def <--[TextLike](
-    textSource: Source[Option[TextLike]]
+  /** `text.maybe <-- source`, where `source` emits `Option`-s, `js.UndefOr`-s,
+    * or values of another type with a [[com.raquo.laminar.modifiers.RenderableOpt]]
+    * instance, of values with a `RenderableText` instance.
+    */
+  def <--[Opt[_], TextLike](
+    textSource: Source[Opt[TextLike]]
   )(implicit
-    renderable: RenderableText[TextLike]
+    renderableOpt: RenderableOpt[Opt],
+    renderableText: RenderableText[TextLike]
   ): DynamicInserter = {
-    if (renderable == RenderableText.textNodeRenderable) {
+    if (renderableText == RenderableText.textNodeRenderable) {
       // #Note: Special case: since we already have TextNode-s, using them in ChildTextInserter would be
       //  inefficient, so we redirect this case to ChildInserter (child <-- textSource) instead.
       // #Note: this is also relevant for correctness: if textSource gives us TextNode-s, that means
@@ -28,16 +29,27 @@ object ChildTextOptionReceiver {
       //  adjusting its logic correspondingly, this could cause a bug.
       //  We have a test for stealing externally provided TextNode-s from text <--.
       // #TODO[Perf] Test performance vs regular `text <--`, see if we need to improve this.
-      // This .asInstanceOf is safe because `textNodeRenderable` only applies if `TextLike` is `TextNode`.
       lazy val emptyNode = new CommentNode("")
-      val nodes = textSource.toObservable.asInstanceOf[Observable[Option[TextNode]]].map(_.getOrElse(emptyNode))
+      // Renders empty values as `emptyNode` without an intermediate `map` observable.
+      val maybeTextNodeRenderable = RenderableNode[Opt[TextLike]] { maybeTextNode =>
+        val maybeValue = renderableOpt.toJsUndefOr(maybeTextNode)
+        if (maybeValue.isEmpty) {
+          emptyNode
+        } else {
+          maybeValue.get.asInstanceOf[TextNode] // #Safe because `textNodeRenderable` only applies if `TextLike` is `TextNode`.
+        }
+      }
       ChildInserter(
-        childSource = nodes,
-        renderable = RenderableNode.nodeRenderable,
+        childSource = textSource.toObservable,
+        renderable = maybeTextNodeRenderable,
         initialSlotName = js.undefined
       )
     } else {
-      ChildTextInserter.option(textSource.toObservable, renderable)
+      ChildTextInserter.option(
+        textSource.toObservable,
+        renderableOpt,
+        renderableText
+      )
     }
   }
 }

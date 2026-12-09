@@ -5,20 +5,22 @@ import com.raquo.laminar
 
 import scala.annotation.implicitNotFound
 import scala.scalajs.js
+import scala.scalajs.js.JSConverters.JSRichOption
 
 /** Evidence that Laminar can iterate over a `Collection`, e.g. to render its items
   * as children, or to apply them as modifiers.
   *
   * Laminar's static contexts (element children, groups of modifiers or setters,
   * `onMountInsert`, Web Component slots) require this typeclass, so they accept
-  * every [[RenderableSeq]] collection, as well as `Option` and `js.UndefOr`
-  * as collections of 0 or 1 items.
+  * every [[RenderableSeq]] collection, as well as every [[RenderableOpt]] type
+  * (`Option`, `js.UndefOr`) as a collection of 0 or 1 items.
   *
   * To support your own collection type: if it's a sequence of any number of items,
   * define a [[RenderableSeq]] instance for it, so that `children <--` accepts it too.
-  * If it holds at most one item, like `Option`, define a `RenderableCollection`.
+  * If it holds at most one item, like `Option`, define a [[RenderableOpt]] instance,
+  * so that `child.maybe <--` and `text.maybe <--` accept it too.
   */
-@implicitNotFound("Implicit instance of RenderableCollection[${Collection}] not found. To use `${Collection}`, convert it to one of the supported collections, or define an implicit RenderableSeq[${Collection}] (or, for option-like types, RenderableCollection[${Collection}]) instance for it (see \"Rendering Custom Collections\" in Laminar docs).")
+@implicitNotFound("Implicit instance of RenderableCollection[${Collection}] not found. To use `${Collection}`, convert it to one of the supported collections, or define an implicit RenderableSeq[${Collection}] (or, for option-like types, RenderableOpt[${Collection}]) instance for it (see \"Rendering Custom Collections\" in Laminar docs).")
 trait RenderableCollection[-Collection[_]] {
 
   def toSeq[A](values: Collection[A]): laminar.Seq[A]
@@ -26,12 +28,11 @@ trait RenderableCollection[-Collection[_]] {
   def foreach[A](values: Collection[A])(f: A => Unit): Unit
 }
 
-/** All built-in [[RenderableSeq]] instances live here too: a search for
-  * `RenderableSeq[C]` sees this companion (of a parent class), but a search for
+/** All built-in [[RenderableSeq]] and [[RenderableOpt]] instances live here: a search
+  * for `RenderableSeq[C]` sees this companion (of a parent class), but a search for
   * `RenderableCollection[C]` would not see a companion of `RenderableSeq`.
   */
-object RenderableCollection {
-
+object RenderableCollection extends RenderableCollectionLowPriorityImplicits {
 
   implicit object collectionSeqRenderable extends RenderableSeq[collection.Seq] {
     override def toSeq[A](values: collection.Seq[A]): laminar.Seq[A] = {
@@ -93,24 +94,20 @@ object RenderableCollection {
     }
   }
 
-  implicit object optionRenderable extends RenderableCollection[Option] {
-    override def toSeq[A](maybeValue: Option[A]): laminar.Seq[A] = {
-      laminar.Seq.from(maybeValue.toList)
-    }
+  implicit object optionRenderable extends RenderableOpt[Option] {
 
-    override def foreach[A](values: Option[A])(f: A => Unit): Unit = {
-      values.foreach(f)
-    }
+    override def toJsUndefOr[A](value: Option[A]): js.UndefOr[A] = value.orUndefined
   }
 
-  implicit object jsUndefOrRenderable extends RenderableCollection[js.UndefOr] {
-    override def toSeq[A](maybeValue: js.UndefOr[A]): laminar.Seq[A] = {
-      laminar.Seq.from(JsArray.fromUndefOr(maybeValue))
-    }
+}
 
-    override def foreach[A](values: js.UndefOr[A])(f: A => Unit): Unit = {
-      values.foreach(f)
-    }
+/** For `RenderableOpt[Nothing]`, e.g. `text.maybe <-- EventStream.empty`, both built-in
+  * instances match (`RenderableOpt` is contravariant). Layering this one makes `Option` win.
+  */
+trait RenderableCollectionLowPriorityImplicits {
+
+  implicit object jsUndefOrRenderable extends RenderableOpt[js.UndefOr] {
+
+    override def toJsUndefOr[A](value: js.UndefOr[A]): js.UndefOr[A] = value
   }
-
 }

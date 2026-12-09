@@ -15,6 +15,10 @@ object ChildReceiver {
   // @deprecated("Use `text` instead of `child.text`", "18.0.0-M1")
   val text: ChildTextReceiver.type = ChildTextReceiver
 
+  // The compiler tries this member before the generic extension method below.
+  //  Its expected type lets implicit conversions to ChildNode.Base (Laminar's or the
+  //  user's) apply to each value, so a source can mix types, e.g.
+  //  `stream.map(i => if (i > 0) div() else "")`.
   def <--(childSource: Source[ChildNode.Base]): DynamicInserter = {
     ChildInserter(
       childSource = childSource.toObservable,
@@ -38,9 +42,9 @@ object ChildReceiver {
     }
 
     // #TODO[Scala,Ergonomics] If user provides Source[A] for which
-    //  RenderableNode[A] does not exist, we don't get the nice
-    //  @implicitNotFound message, the compiler only says that
-    //  A is not ChildNode.Base. Not sure how to improve the situation.
+    //  RenderableNode[A] does not exist, Scala 3 doesn't show the nice
+    //  @implicitNotFound message, it only says that A is not ChildNode.Base.
+    //  Removing the member `<--` above fixes that, but breaks mixed-type sources.
 
   }
 
