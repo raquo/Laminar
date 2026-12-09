@@ -8,8 +8,9 @@ import com.raquo.laminar.modifiers._
 import com.raquo.laminar.nodes._
 import org.scalajs.dom
 
-/** Laminar's implicit conversions, in three priority levels: this trait,
-  * [[Implicits.LowPriorityImplicits]] and [[Implicits.LowestPriorityImplicits]].
+/** Laminar's implicit conversions, in four priority levels: this trait,
+  * [[Implicits.LowPriorityImplicits]], [[Implicits.LowerPriorityImplicits]]
+  * and [[Implicits.LowestPriorityImplicits]].
   * See notes/Implicits.md §1 for why each conversion is where it is.
   */
 trait Implicits
@@ -126,22 +127,11 @@ object Implicits {
     @inline def -->(onNext: V => Unit): EventListener[Ev, V] = processor --> onNext
   }
 
-  /** Conversions to nodes, setters and modifiers that rank below [[Implicits.seqToSetter]].
-    *
-    * #Note: These must stay in one trait: they win over each other by specificity,
-    *  which a lower-priority trait would turn into ambiguity (notes/Implicits.md §1, §7.2).
+  /** Ranks between [[Implicits.seqToSetter]] (Scala 2 finds them ambiguous in one trait)
+    * and [[LowerPriorityImplicits.seqToModifier]] (IntelliJ 2026.3.1 can't choose between them
+    * in one trait). See notes/Implicits.md §1.
     */
-  trait LowPriorityImplicits extends LowestPriorityImplicits {
-
-    /** Convert primitive renderable values (strings, numbers, booleans, etc.) to text nodes */
-    implicit def textToTextNode[A](value: A)(implicit r: RenderableText[A]): TextNode = {
-      TextNode(value)(using r)
-    }
-
-    /** Convert a custom component to Laminar DOM node */
-    implicit def componentToNode[A](component: A)(implicit r: RenderableNode[A]): ChildNode.Base = {
-      r.asNode(component)
-    }
+  trait LowPriorityImplicits extends LowerPriorityImplicits {
 
     /** Same as [[Implicits.seqToSetter]], but for invariant collections (e.g. `Array`)
       * whose element type is a Setter subtype, e.g. `Array[CompositeKeySetter[...]]`.
@@ -154,6 +144,24 @@ object Implicits {
       Setter { element =>
         renderableColl.foreach(setters)(_.apply(element))
       }
+    }
+  }
+
+  /** Conversions to nodes and modifiers.
+    *
+    * #Note: These must stay in one trait: they win over each other by specificity,
+    *  which a lower-priority trait would turn into ambiguity (notes/Implicits.md §1, §7.2).
+    */
+  trait LowerPriorityImplicits extends LowestPriorityImplicits {
+
+    /** Convert primitive renderable values (strings, numbers, booleans, etc.) to text nodes */
+    implicit def textToTextNode[A](value: A)(implicit r: RenderableText[A]): TextNode = {
+      TextNode(value)(using r)
+    }
+
+    /** Convert a custom component to Laminar DOM node */
+    implicit def componentToNode[A](component: A)(implicit r: RenderableNode[A]): ChildNode.Base = {
+      r.asNode(component)
     }
 
     /** Create a modifier that applies each of the modifiers in a seq */

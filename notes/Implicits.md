@@ -31,19 +31,20 @@ These come from the author, and every design in this file is judged against them
 
 ## 1. Layout of `Implicits.scala`
 
-`src/main/scala/com/raquo/laminar/api/Implicits.scala` has three priority levels (§7.1), highest first:
+`src/main/scala/com/raquo/laminar/api/Implicits.scala` has four priority levels (§7.1), highest first:
 
 | Trait | Conversions |
 |---|---|
 | `Implicits` | v17's exact `seqToSetter(Collection[Setter[El]])` (+ unrelated syntax implicits) |
-| `Implicits.LowPriorityImplicits` | `textToTextNode`, `componentToNode`, `setterSubtypeSeqToSetter[Collection[_], S <: Setter[El], El]`, `seqToModifier` |
+| `Implicits.LowPriorityImplicits` | `setterSubtypeSeqToSetter[Collection[_], S <: Setter[El], El]` |
+| `Implicits.LowerPriorityImplicits` | `textToTextNode`, `componentToNode`, `seqToModifier` |
 | `Implicits.LowestPriorityImplicits` | `componentToInserter`, `componentSeqToInserter` |
 
 Why each conversion is where it is:
 
 - **Exact `seqToSetter` above `setterSubtypeSeqToSetter`:** in Scala 2 the two are ambiguous for collections whose element type is exactly `Setter[X]`, e.g. `List(cls("a"), title("t"))` (§7.6). Priority resolves that.
 - **Exact `seqToSetter` must exist at all:** Scala 2 needs it to pick an `Array.apply` overload for inline `Array(...)` literals of non-setters, e.g. `div(Array("a", "b"))` (§6.7).
-- **`setterSubtypeSeqToSetter` with `seqToModifier`:** the former is more specific, but would only tie with the latter from a lower trait (§7.2). It makes invariant collections of one setter type (e.g. `Array[CompositeKeySetter[...]]`) usable where a `Setter` is required.
+- **`setterSubtypeSeqToSetter` in its own trait, above `seqToModifier`:** it's more specific than `seqToModifier`, so it would only tie with it from a lower trait (§7.2). In the same trait, scalac picks it by specificity, but IntelliJ reports the two as ambiguous (false errors in the editor). One trait higher, it wins on both priority and specificity, so neither has a choice to make. It can't join `seqToSetter` in `Implicits` either (§7.6). It makes invariant collections of one setter type (e.g. `Array[CompositeKeySetter[...]]`) usable where a `Setter` is required.
 - **`textToTextNode` / `componentToNode` with `seqToModifier`:** for a collection that also has its own `RenderableText` / `RenderableNode`, `seqToModifier` must win on specificity, as in v17. In a higher trait they'd be ambiguous with it (§5.2).
 - **Inserters lowest:** they're only for contexts that require an `Inserter` (`onMountInsert`, Web Component slots), and are more expensive than plain modifiers. They need their own trait: moving them to `object Inserter` breaks Scala 2 (§8.4).
 
@@ -65,7 +66,7 @@ Rules, all following from §6 and §7:
 
 **Users' own collection conversions** (conversion param first, §6.3) compile under both import styles on both Scala versions. v17 diverged on 2.13. **Hazard (2.13):** a named import of a Laminar conversion (e.g. `import com.raquo.laminar.api.L.textToTextNode`) in an outer scope, plus a wildcard `import api._` in an inner one, disables that conversion as an implicit (§6.8).
 
-**Source / binary compatibility vs v17:** `seqToModifier`'s implicit params swapped order, `textToTextNode`, `componentToNode`, `seqToModifier` moved to `Implicits.LowPriorityImplicits`, and the inserter conversions to `Implicits.LowestPriorityImplicits`. This only breaks code that names these conversions through the traits, or passes implicit args by hand. Fine for 18.0.0.
+**Source / binary compatibility vs v17:** `seqToModifier`'s implicit params swapped order, `textToTextNode`, `componentToNode`, `seqToModifier` moved to `Implicits.LowerPriorityImplicits`, and the inserter conversions to `Implicits.LowestPriorityImplicits`. This only breaks code that names these conversions through the traits, or passes implicit args by hand. Fine for 18.0.0.
 
 **Tests** guarding all of this, cross-compiled unless noted:
 
@@ -330,7 +331,7 @@ So v17's `seqToSetter` makes these literals compile _by accident_: it's the only
 
 **Inferred mechanism:** Scala 2 name binding. Both imports bind the name `textToTextNode` (the outer one explicitly, the inner one by wildcard). An implicit is only eligible if its name refers to it unambiguously at the use site, so neither is. With no text conversion, the nested `String => Modifier` search (§6.2) recurses into the user's conversion and diverges.
 
-**When it happens (Inferred):** the named import and the wildcard import must bind the name to _different_ symbols. `api.textToTextNode` and `L.textToTextNode` are the same method (inherited from `LowPriorityImplicits`), but reached through different prefixes (`api`'s package object vs `L`), so `import api._` plus `import L.textToTextNode` conflict. In the same file, the test with `import L._` plus the file-level `import L.textToTextNode` compiled, presumably because both bind the same member `L.textToTextNode`. Not checked: other combinations, e.g. a named import from `api` with `import L._`.
+**When it happens (Inferred):** the named import and the wildcard import must bind the name to _different_ symbols. `api.textToTextNode` and `L.textToTextNode` are the same method (inherited from `LowerPriorityImplicits`), but reached through different prefixes (`api`'s package object vs `L`), so `import api._` plus `import L.textToTextNode` conflict. In the same file, the test with `import L._` plus the file-level `import L.textToTextNode` compiled, presumably because both bind the same member `L.textToTextNode`. Not checked: other combinations, e.g. a named import from `api` with `import L._`.
 
 **Lesson:** Laminar's wildcard imports may not be compatible with additional imports of implicits by name (§1 rules). Before blaming a layout for a 2.13-only failure, check the failing file's imports. In tests, import Laminar conversions by name only in the narrowest scope that needs them, or not at all.
 
@@ -338,7 +339,7 @@ So v17's `seqToSetter` makes these literals compile _by accident_: it's the only
 
 ### 7.1. Priority comes from the owner trait
 
-Implicits defined in a trait take precedence over those inherited from its parent traits. Laminar uses this: `trait Implicits extends ImplicitsPlatformSpecific with Implicits.LowPriorityImplicits with CompositeValueMapper.Implicits`, and `LowPriorityImplicits extends LowestPriorityImplicits`. **Confirmed:** in Scala 2, an object can't extend a trait nested in itself (`object X extends X.LowPriority` is an "illegal cyclic reference"); put such a trait outside the object.
+Implicits defined in a trait take precedence over those inherited from its parent traits. Laminar uses this: `trait Implicits extends ImplicitsPlatformSpecific with Implicits.LowPriorityImplicits with CompositeValueMapper.Implicits`, `LowPriorityImplicits extends LowerPriorityImplicits`, and `LowerPriorityImplicits extends LowestPriorityImplicits`. **Confirmed:** in Scala 2, an object can't extend a trait nested in itself (`object X extends X.LowPriority` is an "illegal cyclic reference"); put such a trait outside the object.
 
 ### 7.2. Priority and specificity are weighed together
 
@@ -346,6 +347,7 @@ Implicits defined in a trait take precedence over those inherited from its paren
 
 - A more specific candidate in a _lower_-priority trait ties with a less specific one in a higher-priority trait, which is ambiguous. E.g. `setterSubtypeSeqToSetter` in a lower trait than `seqToModifier`; `seqToModifier` in a lower trait than `componentToNode` (§5.2).
 - Two candidates that are mutually "as specific" in the same trait are ambiguous; putting one in a lower-priority trait resolves it.
+- **Confirmed:** IntelliJ's Scala plugin may not resolve by specificity alone where scalac does (`setterSubtypeSeqToSetter` vs `seqToModifier` in one trait). Making the more specific candidate also win on priority avoids such false editor errors.
 - **Inferred:** the distance between traits doesn't matter, the priority point is all-or-nothing. So a more specific candidate can never be made to _lose_ to a less specific one by priority alone, only to tie. It can only win (same trait, or higher priority).
 
 ### 7.3. Scala 3.6+ prefers more general givens, but not for conversions
@@ -452,21 +454,22 @@ Goal: `val s: Setter[Div] = Array(cls("a"))` and `onMountSet(_ => Array(cls("a")
 |---|---|---|---|---|
 | 0 | v17: exact `Collection[Setter[El]]` | `Implicits` | Arrays of subtypes as `Setter` don't compile | Same |
 | 1 | `Collection[A]` + `A => Setter[El]` | `Implicits` | Ambiguous with `seqToModifier` | Not tried |
-| 2 | Same, conversion param first | `LowPriorityImplicits` | OK | Divergence under `api._` import (§6.3, §6.6) |
-| 3 | Same, `RenderableSeq` first | `LowPriorityImplicits` | OK, but result is `Modifier` in Modifier contexts (§1) | Inline `Array(...)` literals break (§6.7) |
+| 2 | Same, conversion param first | `LowerPriorityImplicits` | OK | Divergence under `api._` import (§6.3, §6.6) |
+| 3 | Same, `RenderableSeq` first | `LowerPriorityImplicits` | OK, but result is `Modifier` in Modifier contexts (§1) | Inline `Array(...)` literals break (§6.7) |
 | 4 | Bound: `Collection[S]`, `S <: Setter[El]`, `El` or `S` first | `Implicits` | Compiles | Inline `Array(...)` literals break (§6.7) |
-| 5 | Bound | `LowPriorityImplicits` | Not tried alone | Inline literals break; ambiguous in `WhenSpec` |
+| 5 | Bound | `LowerPriorityImplicits` | Not tried alone | Inline literals break; ambiguous in `WhenSpec` |
 | 6 | Exact (0) + bound (4) | Both in `Implicits` | All tests pass | Mixed setter types ambiguous (§7.6), incl. v17 code like `div(List(cls("a"), title("t")))` |
-| 7 | Exact (0) + bound (4) | Exact in `Implicits`, bound in `LowPriorityImplicits` above `seqToModifier` | Bound ambiguous with `seqToModifier` (§7.2) | Same |
-| 8 (A) | Exact (0) + bound (4) | Exact in `Implicits`; bound + `seqToModifier` in `LowPriorityImplicits`; inserters in `LowestPriorityImplicits` | All tests pass | All tests pass. Whole-collection renderables ambiguous (§5.2) |
-| 9 (B) | Same as 8, plus `textToTextNode` + `componentToNode` moved to `LowPriorityImplicits` | §1 | All tests pass | All tests pass |
+| 7 | Exact (0) + bound (4) | Exact in `Implicits`, bound in `LowerPriorityImplicits` above `seqToModifier` | Bound ambiguous with `seqToModifier` (§7.2) | Same |
+| 8 (A) | Exact (0) + bound (4) | Exact in `Implicits`; bound + `seqToModifier` in `LowerPriorityImplicits`; inserters in `LowestPriorityImplicits` | All tests pass | All tests pass. Whole-collection renderables ambiguous (§5.2) |
+| 9 (B) | Same as 8, plus `textToTextNode` + `componentToNode` moved to `LowerPriorityImplicits` | Exact in `Implicits`; bound, `seqToModifier`, `textToTextNode`, `componentToNode` in `LowerPriorityImplicits` | All tests pass | All tests pass. IntelliJ: false ambiguity errors between bound and `seqToModifier` |
 | 10 | Wildcard: `Collection[_ <: Setter[El]]`, replacing both | `Implicits` | ✗ E043 "unreducible application of higher-kinded type Collection to wildcard arguments" | All tests pass, incl. inline literals and mixed setter types |
+| 11 | Same as 9, but bound moved to its own `LowPriorityImplicits` between `Implicits` and `LowerPriorityImplicits` | §1 | All tests pass | All tests pass. No IntelliJ false errors |
 
 Variants 8 and 9 were first validated in a minimal repro (§9) on both Scala versions, including runtime types, before being applied to Laminar. Variant 10 was checked by the review session (2026-12-07); it would be the simplest option if Scala 3 accepted it. An earlier note that variant 9 diverges under `import api._` on 2.13 was the §6.8 artifact.
 
 ### 8.2. Layout A vs B
 
-**Decision (2026-12-07): layout B (§1), for now.** The two differ only in whether `textToTextNode` / `componentToNode` are in `Implicits` (A) or in `LowPriorityImplicits` with `seqToModifier` (B). Confirmed trade-offs:
+**Decision (2026-12-07): layout B (§1), for now.** The two differ only in whether `textToTextNode` / `componentToNode` are in `Implicits` (A) or in `LowerPriorityImplicits` with `seqToModifier` (B). Confirmed trade-offs:
 
 | Case | v17 / master | A | B |
 |---|---|---|---|
