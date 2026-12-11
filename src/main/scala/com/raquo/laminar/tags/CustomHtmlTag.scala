@@ -48,7 +48,9 @@ class CustomHtmlTag[Ref <: dom.html.Element](
   override val void: Boolean = false,
   val whenElementRendered: DomApi.WhenElementRenderedFn = DomApi.whenCustomElementRenderedDefault,
   val allowedInputControllerConfigIndices: Ref => js.UndefOr[JsArray[Int]] = (_: Ref) => js.undefined,
-  val allowableInputControllerConfigs: js.UndefOr[JsArray[InputControllerConfig[Ref, ?]]] = js.undefined
+  // #TODO[Scala] Default value type ascription is a workaround, needed for Scala 3.9.0+ to link properly, if compiling with older Scala version. See https://github.com/scala/scala3/issues/24653
+  val allowableInputControllerConfigs: js.UndefOr[JsArray[InputControllerConfig[Ref, ?]]] =
+    js.undefined: js.UndefOr[JsArray[InputControllerConfig[Ref, ?]]]
 ) extends HtmlTag[Ref](name, void) {
 
   private[laminar] def allowedControllerConfigs(el: Ref): js.UndefOr[JsArray[InputControllerConfig[Ref, ?]]] = {
