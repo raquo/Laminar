@@ -1,14 +1,14 @@
-import com.raquo.buildkit.sbt.BuildKitOnLoadPlugin.autoImport.buildKitOnLoadActions
+import com.raquo.wingnuts.sbt.WingnutsOnLoadPlugin.autoImport.wingnutsOnLoadActions
 
-ThisBuild / version := buildKitDynVer.version.value // Auto-increment version for local development
+ThisBuild / version := wingnutsDynVer.version.value // Auto-increment version for local development
 
-ThisBuild / dynver := buildKitDynVer.dynver.value // Auto-increment version for local development
+ThisBuild / dynver := wingnutsDynVer.dynver.value // Auto-increment version for local development
 
 ThisBuild / scalaVersion := Versions.Scala_3
 
 ThisBuild / crossScalaVersions := Seq(Versions.Scala_2_13, Versions.Scala_3)
 
-ThisBuild / buildKitDownloads := Seq(
+ThisBuild / wingnutsDownloads := Seq(
   _.fromGithubTag(
     repo = "raquo/scalafmt-config",
     filePath = ".scalafmt.shared.conf",
@@ -16,13 +16,14 @@ ThisBuild / buildKitDownloads := Seq(
   ).withDoNotEditComment(_.`#`)
 )
 
-Global / buildKitOnLoadActions += { (_: Extracted) =>
+Global / wingnutsOnLoadActions += { (_: Extracted) =>
   DomDefsGenerator.cachedGenerate()
 }
 
 // https://github.com/JetBrains/sbt-ide-settings
 SettingKey[Seq[File]]("ide-excluded-directories").withRank(KeyRanks.Invisible) := Seq(
-  ".buildkit", ".idea", ".metals", ".bloop", ".bsp",
+  ".claude",
+  ".wingnuts", ".idea", ".metals", ".bloop", ".bsp",
   "target", "project/target", "project/project/target", "project/project/project/target",
   "node_modules",
   "website/build", "website/target"

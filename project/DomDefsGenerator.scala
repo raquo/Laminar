@@ -35,7 +35,7 @@ object DomDefsGenerator {
   }
 
   private val cache = new CanonicalCache("project") {
-    override val fileName: String = "../.buildkit/domtypes.version"
+    override val fileName: String = "../.wingnuts/domtypes.version"
   }
 
   def cachedGenerate(): Unit = {

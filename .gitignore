@@ -19,7 +19,7 @@ package-lock.json
 yarn.lock
 !website/yarn.lock
 
-.buildkit
+.wingnuts
 
 website/node_modules
 website/build
