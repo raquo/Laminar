@@ -1,7 +1,7 @@
 package com.raquo.laminar.tests
 
 import com.raquo.laminar.api.L._
-import com.raquo.laminar.inserters.Inserter
+import com.raquo.laminar.inserters.{CollectionCommand, Inserter}
 import com.raquo.laminar.nodes.Slot
 import com.raquo.laminar.utils.UnitSpec
 
@@ -274,6 +274,37 @@ class SlotRetainedContentSpec extends UnitSpec {
       a.ref.getAttribute("slot") shouldBe "suffix"
       expectNode(div.of(sentinel, sentinel, span.of("A", slot is "suffix")))
     }
+  }
+
+  it("a fresh command inserter slots adopted content before its mount hooks run") {
+    val tracker = createEventTracker()
+    val commands = new EventBus[CollectionCommand[HtmlElement]]
+    var name = "prefix"
+    val a = tracker.createSpan("A", onMountCallback { ctx =>
+      tracker.logRaw(ctx.thisNode.ref.getAttribute("slot"))
+    })
+    tracker.clear()
+    val host = div(onMountInsert(_ => new Slot(name)(children.command <-- commands.events).head))
+
+    mount(host)
+    commands.emit(CollectionCommand.Append(a))
+    tracker.assertEvents(
+      _.mounted("A"),
+      _.rawEvent("prefix")
+    ).clear()
+    expectNode(div.of(sentinel, sentinel, span.of("A", slot is "prefix"), sentinel))
+
+    // --
+
+    unmount()
+    tracker.assertEvents(_.unmounted("A")).clear()
+    name = "suffix"
+    mount(host)
+    tracker.assertEvents(
+      _.mounted("A"),
+      _.rawEvent("suffix")
+    ).clear()
+    expectNode(div.of(sentinel, sentinel, span.of("A", slot is "suffix"), sentinel))
   }
 
   it("re-slots the content that a fresh `child <--` in a different Slot takes over on remount") {
