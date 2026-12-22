@@ -1,0 +1,846 @@
+package com.raquo.laminar.tests
+
+import com.raquo.laminar.api.L._
+import com.raquo.laminar.nodes.{DetachedRoot, ReactiveElement}
+import com.raquo.laminar.utils.LifecycleSpec
+import org.scalajs.dom
+
+import scala.util.{Failure, Success, Try}
+
+/** Users' mount and unmount hooks can unsubscribe themselves, and move or remove their
+  * own element, while Laminar is in the middle of mounting or unmounting it.
+  *
+  * Either it works, or it's refused with an error. Either way, other elements still
+  * mount and unmount as usual, and the element itself can be mounted again. Known bugs
+  * and limitations are labelled as such.
+  */
+class LifecycleReentrancySpec extends LifecycleSpec {
+
+  private val refusedMoveError: String =
+    "Unable to activate TransferableSubscription, or transfer it to an active owner, " +
+      "from inside its own deactivate() callback."
+
+  private val ownerChangeInProgressError: String =
+    "Unable to change owner of TransferableSubscription while another setOwner or clearOwner call is in progress."
+
+  // -- One-time hooks, i.e. those that kill their own subscription --
+
+  Placements.all.foreach { placement =>
+
+    it(s"one-time unmount hook runs once – via ${placement.name}") {
+      lazy val f: PlacementFixture = new PlacementFixture(placement)(
+        Modifier[HtmlElement](bindOneTimeUnmountHook(_) {
+          val _ = f.tracker.logRaw("hook")
+        })
+      )
+      mount(f.root)
+      f.tracker.clear()
+
+      withClue("remove el:") {
+        f.isShown.set(false)
+        f.assertUnmountEvents(
+          _.unmounted("el"),
+          _.rawEvent("hook"),
+          _.unmounted("inner")
+        )
+        f.expectHidden()
+        f.assertReceivesEvents(isActive = false)
+      }
+
+      withClue("show el again:") {
+        f.isShown.set(true)
+        f.assertMountEvents(
+          _.mounted("el"),
+          _.mounted("inner")
+        )
+        f.expectShown()
+        f.assertReceivesEvents(isActive = true)
+      }
+
+      withClue("remove el again – the hook is not called:") {
+        f.isShown.set(false)
+        f.assertUnmountEvents(
+          _.unmounted("el"),
+          _.unmounted("inner")
+        )
+        f.expectHidden()
+        f.assertReceivesEvents(isActive = false)
+        assertUnhandledErrors()
+      }
+    }
+  }
+
+  it("one-time mount hook that runs first can set up the element") {
+    val tracker = createEventTracker()
+    val bus = new EventBus[Int]
+    val valueVar = Var("initial")
+    val el = input(typ := "text")
+    bindOneTimeMountHook(el) {
+      tracker.logRaw("hook")
+      val _ = el.amend(
+        // This puts its event listener before the element's other subscriptions
+        controlled(
+          value <-- valueVar,
+          onInput.mapToValue --> valueVar
+        )
+      )
+    }
+    el.amend(
+      tracker.receive("first", bus.events),
+      tracker.receive("last", bus.events)
+    )
+    val app = div(
+      el,
+      tracker.createSpan("sibling")
+    )
+    tracker.clear()
+
+    def simulateInput(newValue: String): Unit = {
+      el.ref.value = newValue
+      val _ = el.ref.dispatchEvent(new dom.Event("input", new dom.EventInit { bubbles = true }))
+    }
+
+    def assertAllActive(): Unit = {
+      bus.emit(1)
+      tracker.assertEvents(
+        _.received("first", 1),
+        _.received("last", 1)
+      ).clear()
+      simulateInput("typed")
+      assertEquals(valueVar.now(), "typed")
+      valueVar.set("reset")
+      assertEquals(el.ref.value, "reset")
+    }
+
+    withClue("mount:") {
+      mount(app)
+      tracker.assertEvents(
+        _.rawEvent("hook"),
+        _.mounted("sibling")
+      ).clear()
+      assertEquals(el.ref.value, "initial")
+      assertAllActive()
+    }
+
+    withClue("unmount:") {
+      unmount()
+      tracker.assertEvents(_.unmounted("sibling")).clear()
+      bus.emit(2)
+      tracker.assertNoEvents
+      simulateInput("ignored")
+      assertEquals(valueVar.now(), "reset")
+    }
+
+    withClue("remount – the hook is not called:") {
+      mount(app)
+      tracker.assertEvents(_.mounted("sibling")).clear()
+      assertAllActive()
+      assertUnhandledErrors()
+    }
+  }
+
+  // -- Changing the parent's children from a child's hook, while it's (un)mounting --
+
+  // #Note: Moving to an element that is already mounted, from own mount hook, is not
+  //  covered. That's a known Airstream bug: the element ends up in its new place, but
+  //  unmounted.
+
+  it("first child moves itself and the next child to an element that mounts later") {
+    val tracker = createEventTracker()
+    val target = div("target")
+    lazy val a: Div = tracker.createDiv("a", onMountCallback { _ =>
+      if (!a.ref.parentNode.isSameNode(target.ref)) {
+        val _ = target.amend(a, b)
+      }
+    })
+    lazy val b: Div = tracker.createDiv("b")
+    val app = div(
+      div(
+        "parent",
+        a,
+        b,
+        tracker.createDiv("c"),
+        tracker.createDiv("d")
+      ),
+      target
+    )
+    tracker.clear()
+
+    val expectedApp = div.of(
+      div.of("parent", div of "c", div of "d"),
+      div.of("target", div of "a", div of "b")
+    )
+
+    withClue("mount:") {
+      mount(app)
+      tracker.assertEvents(
+        _.mounted("a"), // moves a and b
+        _.unmounted("a"), // target is not mounted yet
+        _.mounted("c"),
+        _.mounted("d"),
+        _.mounted("a"), // in target
+        _.mounted("b")
+      ).clear()
+      expectNode(expectedApp)
+    }
+
+    withClue("unmount:") {
+      unmount()
+      tracker.assertEvents(
+        _.unmounted("c"),
+        _.unmounted("d"),
+        _.unmounted("a"),
+        _.unmounted("b")
+      ).clear()
+    }
+
+    withClue("remount:") {
+      mount(app)
+      tracker.assertEvents(
+        _.mounted("c"),
+        _.mounted("d"),
+        _.mounted("a"),
+        _.mounted("b")
+      ).clear()
+      expectNode(expectedApp)
+      assertUnhandledErrors()
+    }
+  }
+
+  it("second child removes itself, and the children before and after it") {
+    val tracker = createEventTracker()
+    lazy val parent: Div = div(
+      a,
+      b,
+      c,
+      tracker.createDiv("d"),
+      tracker.createDiv("e")
+    )
+    lazy val a: Div = tracker.createDiv("a")
+    lazy val b: Div = tracker.createDiv("b", onMountCallback { _ =>
+      List(a, b, c).foreach { child =>
+        assert(DomApi.removeChild(parent, child))
+      }
+    })
+    lazy val c: Div = tracker.createDiv("c")
+    val app = div(
+      parent,
+      tracker.createDiv("sibling")
+    )
+    tracker.clear()
+
+    val expectedApp = div.of(div.of(div of "d", div of "e"), div of "sibling")
+
+    withClue("mount:") {
+      mount(app)
+      tracker.assertEvents(
+        _.mounted("a"),
+        _.mounted("b"), // removes a, b and c
+        _.unmounted("a"),
+        _.unmounted("b"),
+        _.mounted("d"),
+        _.mounted("e"),
+        _.mounted("sibling")
+      ).clear()
+      expectNode(expectedApp)
+    }
+
+    withClue("unmount:") {
+      unmount()
+      tracker.assertEvents(
+        _.unmounted("d"),
+        _.unmounted("e"),
+        _.unmounted("sibling")
+      ).clear()
+    }
+
+    withClue("remount:") {
+      mount(app)
+      tracker.assertEvents(
+        _.mounted("d"),
+        _.mounted("e"),
+        _.mounted("sibling")
+      ).clear()
+      expectNode(expectedApp)
+      assertUnhandledErrors()
+    }
+  }
+
+  it("first child removes itself and the next child in its unmount hook") {
+    val tracker = createEventTracker()
+    lazy val parent: Div = div(
+      a,
+      b,
+      tracker.createDiv("c"),
+      tracker.createDiv("d")
+    )
+    lazy val a: Div = tracker.createDiv("a", onUnmountCallback { _ =>
+      List(a, b).foreach { child =>
+        DomApi.removeChild(parent, child)
+      }
+    })
+    lazy val b: Div = tracker.createDiv("b")
+    val app = div(
+      parent,
+      tracker.createDiv("sibling")
+    )
+    mount(app)
+    tracker.clear()
+
+    withClue("unmount – every child unmounts once:") {
+      unmount()
+      tracker.assertEvents(
+        _.unmounted("a"), // removes a and b
+        _.unmounted("b"),
+        _.unmounted("c"),
+        _.unmounted("d"),
+        _.unmounted("sibling")
+      ).clear()
+      assertEquals(List(app, parent, a, b).exists(ReactiveElement.isActive), false)
+    }
+
+    withClue("remount – a and b are not there anymore:") {
+      mount(app)
+      tracker.assertEvents(
+        _.mounted("c"),
+        _.mounted("d"),
+        _.mounted("sibling")
+      ).clear()
+      expectNode(div.of(div.of(div of "c", div of "d"), div of "sibling"))
+    }
+
+    withClue("a and b can be used again:") {
+      parent.amend(
+        a,
+        b
+      )
+      tracker.assertEvents(
+        _.mounted("a"),
+        _.mounted("b")
+      ).clear()
+      expectNode(
+        div.of(div.of(div of "c", div of "d", div of "a", div of "b"), div of "sibling")
+      )
+      assertUnhandledErrors()
+    }
+  }
+
+  // -- Moving to a mounted element from own unmount hook. This is refused. --
+
+  // #Note: Laminar moves the element in the DOM before Airstream refuses to activate it
+  //  in the new place. So the element ends up in `target`, unmounted, and the inserter
+  //  reports that it can't remove it from its original place. This is a known
+  //  limitation, not desired behaviour.
+
+  private def domErrorsAfterRefusedMove(placement: Placement): List[String] = {
+    placement.name match {
+      case "child.maybe <--" =>
+        List("NotFoundError: Can not replace `div` with `#comment ` in `div`: The child can not be found in the parent.")
+      case "child <--" =>
+        List("NotFoundError: Can not replace `div` with `span` in `div`: The child can not be found in the parent.")
+      case "children <--" | "children.command <--" =>
+        List("NotFoundError: Can not remove `div` from `div`: The node to be removed is not a child of this node.")
+      case "static parent" =>
+        Nil
+    }
+  }
+
+  /** `child <--` and `child.maybe <--` replace the element, so when that fails, they
+    * don't render its replacement either. This is also a known limitation. They recover
+    * on the next update.
+    */
+  private def isUpdateStuckAfterRefusedMove(placement: Placement): Boolean = {
+    placement.name == "child <--" || placement.name == "child.maybe <--"
+  }
+
+  for {
+    placement <- Placements.all
+    isCaught <- List(true, false)
+  } {
+    val suffix = if (isCaught) "hook catches the error" else "hook doesn't catch the error"
+
+    it(s"moving to a mounted element from own unmount hook is refused – via ${placement.name}, $suffix") {
+      lazy val f: PlacementFixture = new PlacementFixture(placement)(
+        onUnmountCallback { (el: HtmlElement) =>
+          if (isCaught) {
+            Try(f.target.amend(el)) match {
+              case Success(_) => f.tracker.logRaw("moved")
+              case Failure(err) => f.tracker.logRaw(s"refused:${err.getMessage}")
+            }
+          } else {
+            val _ = f.target.amend(el)
+          }
+        }
+      )
+      mount(f.root)
+      f.tracker.clear()
+
+      withClue("remove el – it's unmounted completely:") {
+        f.isShown.set(false)
+
+        if (isCaught) {
+          f.assertUnmountEvents(
+            _.unmounted("el"),
+            _.rawEvent(s"refused:$refusedMoveError"),
+            _.unmounted("inner")
+          )
+        } else {
+          f.assertUnmountEvents(
+            _.unmounted("el"),
+            _.unmounted("inner")
+          )
+        }
+        f.assertReceivesEvents(isActive = false)
+
+        assertUnhandledErrors(
+          (if (isCaught) Nil else List(refusedMoveError)) ++ domErrorsAfterRefusedMove(placement): _*
+        )
+        f.expectInTarget(isShown = isUpdateStuckAfterRefusedMove(placement))
+      }
+
+      withClue("show el again – it's mounted:") {
+        f.isShown.set(true)
+        f.assertMountEvents(
+          _.mounted("el"),
+          _.mounted("inner")
+        )
+        f.assertReceivesEvents(isActive = true)
+        if (placement == Placements.staticChild) {
+          // #Note: el still belongs to its static parent, so it mounts together with it,
+          //  even though it's in target now. This is part of the known limitation
+          //  mentioned above.
+          f.expectInTarget(isShown = true)
+        } else {
+          f.expectShown()
+        }
+      }
+
+      withClue("move el to target, outside of the hook – it stays mounted:") {
+        f.target.amend(f.el)
+        f.tracker.assertNoEvents
+        f.expectInTarget(isShown = true)
+        f.assertReceivesEvents(isActive = true)
+      }
+
+      withClue("remove el from its original place – it's not there anymore:") {
+        f.isShown.set(false)
+        f.assertUnmountEvents()
+        f.expectInTarget(isShown = false)
+        f.assertReceivesEvents(isActive = true)
+        assertUnhandledErrors()
+      }
+    }
+  }
+
+  Placements.all.foreach { placement =>
+
+    it(s"after moving to a mounted element was refused, the same move works outside of the hook – via ${placement.name}") {
+      lazy val f: PlacementFixture = new PlacementFixture(placement)(
+        onUnmountCallback { (el: HtmlElement) =>
+          val _ = f.target.amend(el)
+        }
+      )
+      mount(f.root)
+      f.isShown.set(false)
+      assertUnhandledErrors(refusedMoveError :: domErrorsAfterRefusedMove(placement): _*)
+      f.tracker.clear()
+
+      withClue("move el to target:") {
+        f.target.amend(f.el)
+        f.tracker.assertEvents(
+          _.mounted("el"),
+          _.mounted("inner")
+        ).clear()
+        f.assertReceivesEvents(isActive = true)
+        f.expectInTarget(isShown = isUpdateStuckAfterRefusedMove(placement))
+      }
+
+      if (placement == Placements.staticChild) {
+        withClue("show and hide the original place – el is not in there anymore:") {
+          f.isShown.set(true)
+          f.assertMountEvents()
+          f.isShown.set(false)
+          f.assertUnmountEvents()
+          f.assertReceivesEvents(isActive = true)
+          f.expectInTarget(isShown = false)
+          assertUnhandledErrors()
+        }
+      } else {
+        withClue("show el in its original place – it moves there, and stays mounted:") {
+          f.isShown.set(true)
+          f.tracker.assertNoEvents
+          f.assertReceivesEvents(isActive = true)
+          f.expectShown()
+          assertUnhandledErrors()
+        }
+
+        withClue("remove el – moving it to target is refused again:") {
+          f.isShown.set(false)
+          f.assertUnmountEvents(
+            _.unmounted("el"),
+            _.unmounted("inner")
+          )
+          assertUnhandledErrors(refusedMoveError :: domErrorsAfterRefusedMove(placement): _*)
+          f.assertReceivesEvents(isActive = false)
+          f.expectInTarget(isShown = isUpdateStuckAfterRefusedMove(placement))
+        }
+      }
+    }
+  }
+
+  it("moving to a sibling from own unmount hook, while the whole app is unmounting, is refused") {
+    val tracker = createEventTracker()
+    lazy val app: Div = tracker.createDiv(
+      "app",
+      div(tracker.createDiv(
+        "el",
+        onUnmountCallback { (el: Div) =>
+          val _ = target.amend(el)
+        },
+        tracker.createSpan("inner")
+      )),
+      target,
+      tracker.createDiv("sibling")
+    )
+    lazy val target: Div = tracker.createDiv("target")
+    app
+    tracker.clear()
+
+    def assertAllMounted(): Unit = {
+      tracker.assertEvents(
+        _.mounted("app"),
+        _.mounted("el"),
+        _.mounted("inner"),
+        _.mounted("target"),
+        _.mounted("sibling")
+      ).clear()
+    }
+
+    withClue("mount:") {
+      mount(app)
+      assertAllMounted()
+      expectNode(
+        div.of("app", div.of(div.of("el", span of "inner")), div of "target", div of "sibling")
+      )
+    }
+
+    def unmountAndAssertRefused(): Unit = {
+      unmount()
+      tracker.assertEvents(
+        _.unmounted("app"),
+        _.unmounted("el"), // target is still mounted at this point
+        _.unmounted("inner"),
+        _.unmounted("target"),
+        _.unmounted("sibling")
+      ).clear()
+      assertUnhandledErrors(refusedMoveError)
+      assertEquals(containerNode.childNodes.length, 0)
+    }
+
+    withClue("unmount:") {
+      unmountAndAssertRefused()
+    }
+
+    withClue("remount:") {
+      mount(app)
+      assertAllMounted()
+      assertUnhandledErrors()
+      expectNode(
+        div.of("app", div.of(), div.of("target", div.of("el", span of "inner")), div of "sibling")
+      )
+    }
+
+    // #Note: el is in target now, but it still mounts and unmounts together with its
+    //  original parent. This is part of the known limitation mentioned above.
+    withClue("unmount again:") {
+      unmountAndAssertRefused()
+    }
+  }
+
+  // -- Moving an element to an unmounted element from its own unmount hook --
+
+  it("moving to an unmounted element from own unmount hook, when a static parent is unmounted") {
+    val storage = div("storage")
+    val f = new PlacementFixture(Placements.staticChild)(
+      onUnmountCallback { (el: HtmlElement) =>
+        val _ = storage.amend(el)
+      }
+    )
+    val expectedTarget = div.of("target", div.of("storage", f.expectedEl))
+    mount(f.root)
+    f.tracker.clear()
+
+    withClue("unmount the parent – el unmounts once:") {
+      f.isShown.set(false)
+      f.assertUnmountEvents(
+        _.unmounted("el"),
+        _.unmounted("inner")
+      )
+      f.expectHidden()
+      expectNode(storage.ref, div.of("storage", f.expectedEl))
+      f.assertReceivesEvents(isActive = false)
+    }
+
+    withClue("mount storage – el mounts with it:") {
+      f.target.amend(storage)
+      f.tracker.assertEvents(
+        _.mounted("el"),
+        _.mounted("inner")
+      ).clear()
+      f.assertReceivesEvents(isActive = true)
+      expectNode(f.expectedRoot(isShown = false, target = expectedTarget))
+    }
+
+    withClue("mount and unmount the original parent – el is not there anymore:") {
+      f.isShown.set(true)
+      f.assertMountEvents()
+      expectNode(f.expectedRoot(isShown = true, target = expectedTarget))
+      f.isShown.set(false)
+      f.assertUnmountEvents()
+      expectNode(f.expectedRoot(isShown = false, target = expectedTarget))
+      f.assertReceivesEvents(isActive = true)
+    }
+
+    withClue("unmount storage – el unmounts with it:") {
+      unmount()
+      f.tracker.assertEvents(
+        _.unmounted("el"),
+        _.unmounted("inner")
+      ).clear()
+      f.assertReceivesEvents(isActive = false)
+      assertUnhandledErrors()
+    }
+  }
+
+  it("moving to an unmounted element, and showing it with a Var, from own unmount hook, when a static parent is unmounted") {
+    val isStorageShown = Var(false)
+    val storage = div("storage")
+    val f = new PlacementFixture(Placements.staticChild)(
+      onUnmountCallback { (el: HtmlElement) =>
+        storage.amend(el)
+        isStorageShown.set(true) // Doesn't take effect until the current update is done
+      }
+    )
+    mount(div(
+      f.root,
+      child.maybe <-- isStorageShown.signal.map(if (_) Some(storage) else None)
+    ))
+    f.tracker.clear()
+
+    withClue("unmount the parent – el unmounts, and then mounts in storage:") {
+      f.isShown.set(false)
+      f.tracker.assertEvents(
+        _.unmounted("before"),
+        _.unmounted("el"),
+        _.unmounted("inner"),
+        _.unmounted("after"),
+        _.mounted("el"),
+        _.mounted("inner")
+      ).clear()
+      f.assertReceivesEvents(isActive = true)
+      expectNode(
+        div.of(f.expectedRoot(isShown = false), sentinel, div.of("storage", f.expectedEl))
+      )
+      assertUnhandledErrors()
+    }
+  }
+
+  it("moving to an unmounted element, and mounting it immediately, from own unmount hook, is refused") {
+    lazy val f: PlacementFixture = new PlacementFixture(Placements.staticChild)(
+      onUnmountCallback { (el: HtmlElement) =>
+        storage.amend(el)
+        val _ = f.target.amend(storage)
+      }
+    )
+    lazy val storage: Div = f.tracker.createDiv("storage")
+    val expectedRoot = f.expectedRoot(
+      isShown = false,
+      target = div.of("target", div.of("storage", f.expectedEl))
+    )
+    storage
+    mount(f.root)
+    f.tracker.clear()
+
+    // #Note: el ends up unmounted inside of a mounted element. This is a known
+    //  limitation.
+    withClue("unmount the parent – el unmounts, and is refused in storage, which mounts:") {
+      f.isShown.set(false)
+      f.assertUnmountEvents(
+        _.unmounted("el"),
+        _.mounted("storage"),
+        _.unmounted("inner")
+      )
+      f.assertReceivesEvents(isActive = false)
+      assertUnhandledErrors(refusedMoveError)
+      expectNode(expectedRoot)
+    }
+
+    withClue("put storage where it already is – nothing happens:") {
+      f.target.amend(storage)
+      f.tracker.assertNoEvents
+      f.assertReceivesEvents(isActive = false)
+    }
+
+    withClue("remount storage – el mounts with it:") {
+      DomApi.removeChild(f.target, storage)
+      f.target.amend(storage)
+      f.tracker.assertEvents(
+        _.unmounted("storage"),
+        _.mounted("storage"),
+        _.mounted("el"),
+        _.mounted("inner")
+      ).clear()
+      f.assertReceivesEvents(isActive = true)
+      expectNode(expectedRoot)
+      assertUnhandledErrors()
+    }
+  }
+
+  // -- Removing an element from its own unmount hook --
+
+  it("element removes itself in its own unmount hook, when a static parent is unmounted") {
+    lazy val f: PlacementFixture = new PlacementFixture(Placements.staticChild)(
+      onUnmountCallback { (el: HtmlElement) =>
+        assert(DomApi.removeChild(el.maybeParent.get, el))
+      }
+    )
+    mount(f.root)
+    f.tracker.clear()
+
+    withClue("unmount the parent – el unmounts once:") {
+      f.isShown.set(false)
+      f.assertUnmountEvents(
+        _.unmounted("el"),
+        _.unmounted("inner")
+      )
+      f.expectHidden()
+      f.assertReceivesEvents(isActive = false)
+    }
+
+    withClue("remount the parent – el is not there anymore:") {
+      f.isShown.set(true)
+      f.assertMountEvents()
+      expectNode(f.expectedRoot(isShown = true))
+      f.assertReceivesEvents(isActive = false)
+    }
+
+    withClue("el can be used again:") {
+      f.target.amend(f.el)
+      f.tracker.assertEvents(
+        _.mounted("el"),
+        _.mounted("inner")
+      ).clear()
+      f.expectInTarget(isShown = true)
+      f.assertReceivesEvents(isActive = true)
+      assertUnhandledErrors()
+    }
+  }
+
+  // This is an Airstream bug: if an inserter is already removing the element, its
+  // unmount hook can't remove it, or move it to an unmounted element: the hook gets an
+  // error, and only the inserter's removal takes effect. Both should work, without any
+  // errors.
+  //
+  // Fixing this in Airstream is not enough. The hook would then succeed, but the
+  // inserter would fail to remove the element from where it no longer is, with the same
+  // consequences as after a refused move (see `domErrorsAfterRefusedMove` and
+  // `isUpdateStuckAfterRefusedMove`).
+  for {
+    placement <- Placements.inserters
+    isMove <- List(true, false)
+  } {
+    val action = if (isMove) "moving to an unmounted element" else "removing itself"
+
+    it(s"[known bug] $action from own unmount hook fails, but nothing else is affected – via ${placement.name}") {
+      val storage = div("storage")
+      val f = new PlacementFixture(placement)(
+        onUnmountCallback { (el: HtmlElement) =>
+          if (isMove) {
+            val _ = storage.amend(el)
+          } else {
+            val _ = DomApi.removeChild(el.maybeParent.get, el)
+          }
+        }
+      )
+      mount(f.root)
+      f.tracker.clear()
+
+      withClue("remove el:") {
+        f.isShown.set(false)
+        f.assertUnmountEvents(
+          _.unmounted("el"),
+          _.unmounted("inner")
+        )
+        assertUnhandledErrors(ownerChangeInProgressError)
+        f.expectHidden()
+        expectNode(storage.ref, div of "storage")
+        f.assertReceivesEvents(isActive = false)
+      }
+
+      withClue("show el again:") {
+        f.isShown.set(true)
+        f.assertMountEvents(
+          _.mounted("el"),
+          _.mounted("inner")
+        )
+        f.expectShown()
+        f.assertReceivesEvents(isActive = true)
+        assertUnhandledErrors()
+      }
+
+      withClue("remove el again:") {
+        f.isShown.set(false)
+        f.assertUnmountEvents(
+          _.unmounted("el"),
+          _.unmounted("inner")
+        )
+        assertUnhandledErrors(ownerChangeInProgressError)
+        f.expectHidden()
+        expectNode(storage.ref, div of "storage")
+        f.assertReceivesEvents(isActive = false)
+      }
+    }
+  }
+
+  // -- Deactivating a DetachedRoot while it's activating --
+
+  for (isOneTimeHook <- List(false, true)) {
+    val suffix = if (isOneTimeHook) " that kills its own subscription first" else ""
+
+    it(s"deactivating a DetachedRoot from its element's mount hook$suffix is refused") {
+      val tracker = createEventTracker()
+      val el = div()
+      lazy val root: DetachedRoot[Div] = new DetachedRoot(el, activateNow = false)
+
+      def hook(): Unit = {
+        tracker.logRaw("hook")
+        val error = intercept[Exception](root.deactivate())
+        assert(error.getMessage.contains("already iterating"), error.getMessage)
+      }
+
+      if (isOneTimeHook) {
+        bindOneTimeMountHook(el)(hook())
+      } else {
+        el.amend(onMountCallback(_ => hook()))
+      }
+      el.amend(tracker.createSpan("inner"))
+      tracker.clear()
+
+      withClue("activate:") {
+        root.activate()
+        tracker.assertEvents(
+          _.rawEvent("hook"),
+          _.mounted("inner")
+        ).clear()
+        assertEquals(root.isActive, true)
+      }
+
+      withClue("deactivate:") {
+        root.deactivate()
+        tracker.assertEvents(_.unmounted("inner")).clear()
+        assertEquals(root.isActive, false)
+        assertUnhandledErrors()
+      }
+    }
+  }
+}

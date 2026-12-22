@@ -12,6 +12,7 @@ Conventions for tests in this suite.
 
 - `tracker.createDiv(id, mods*)` / `tracker.createSpan(id, mods*)` — a tagged element; logs `element-create:<id>` when built, `mount:<id>` / `unmount:<id>` on lifecycle.
 - `tracker.text(id, source)` — a `text <--` whose every rendered value logs `text-update:<id>:<value>`.
+- `tracker.receive(id, source)` — a subscription that logs `received:<id>:<value>` for every value. Use it to check whether an element's subscriptions are active, exactly once.
 - `tracker.logRaw(event)` — push an arbitrary event string
 
 Add more helpers to `tracker` as needed if you want to track more things in future tests. Instead of counters, prefer logs of events.
@@ -38,11 +39,16 @@ When a test expects an inserter to behave like something that already works (usu
 - For error-path behaviour, wrap the triggering emit in
   `withCollectedAirstreamErrors { errors => …; assert(errors.size == n) }` and assert on the
   collected errors rather than letting them rethrow.
+- Alternatively, call `assertUnhandledErrors(messages*)` at the end of a section to assert the exact messages of all errors reported since the previous such call, in order, or `assertUnhandledErrors()` to assert that there were none. A test fails if it leaves any errors that it doesn't assert. That includes failed assertions inside mount and unmount hooks: they're reported as unhandled errors, and don't interrupt the test. (`AsyncUnitSpec` has none of this.)
 - Intruder reports (see [intruders.md](intruders.md)) are on in every test, and a test fails if it
   produces reports it doesn't intercept. For intruder tests, wrap the triggering emit in
   `withCollectedIntruders { intruders => …; assert(intruders.toList == List(x)) }`, asserting on
   the exact intruder nodes. Use `withoutIntruderCallbacks { … }` to test Laminar's default,
   where no intruder callbacks are registered.
+
+## Mount and unmount hooks
+
+Laminar calls the same hook from different code paths, depending on how its element is rendered. To test what hooks can do, extend [`LifecycleSpec`](../src/test/scala/com/raquo/laminar/utils/LifecycleSpec.scala), and run the test for all of its `Placements`, using `PlacementFixture`.
 
 ## Ordering is empirical
 

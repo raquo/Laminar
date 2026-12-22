@@ -5,6 +5,7 @@ import com.raquo.domtestutils.Utils
 import com.raquo.domtestutils.scalatest.{Matchers, MountSpec}
 import com.raquo.laminar.api.L.DomApi
 import com.raquo.laminar.nodes.{ChildNode, ReactiveElement}
+import org.scalactic.source.Position
 import org.scalajs.dom
 import org.scalatest.{BeforeAndAfterAll, Failed, Outcome}
 import org.scalatest.funspec.AnyFunSpec
@@ -25,7 +26,8 @@ with BeforeAndAfterAll {
   // machinery before it can clean up. That corrupts global transaction state and cascades
   // failures into unrelated later tests. Collecting the error instead lets propagation finish
   // cleanly; `withFixture` then fails the specific test that leaked it. Error-path tests use
-  // `withCollectedAirstreamErrors` to intercept expected errors before they reach this buffer.
+  // `withCollectedAirstreamErrors` to intercept expected errors before they reach this buffer,
+  // or `assertUnhandledErrors` to check the errors that are already in it.
   private val leakedErrors = mutable.Buffer[Throwable]()
 
   private val leakCollectorCallback: Throwable => Unit = leakedErrors += _
@@ -63,7 +65,7 @@ with BeforeAndAfterAll {
     if (outcome.isSucceeded && leaked.nonEmpty) {
       Failed(new Exception(
         s"Test leaked ${leaked.size} unhandled Airstream error(s) not intercepted by " +
-          s"`withCollectedAirstreamErrors`: ${leaked.map(AirstreamError.getFullMessage).mkString("; ")}"
+          s"`withCollectedAirstreamErrors`, nor expected with `assertUnhandledErrors`: ${leaked.map(AirstreamError.getFullMessage).mkString("; ")}"
       ))
     } else if (outcome.isSucceeded && leakedIntruderNodes.nonEmpty) {
       Failed(new Exception(
@@ -71,12 +73,49 @@ with BeforeAndAfterAll {
           s"`withCollectedIntruders`: ${leakedIntruderNodes.map(DomApi.debugNodeDescription).mkString("; ")}"
       ))
     } else {
+      if (leaked.nonEmpty) {
+        // The test failed anyway, but these errors can be the reason why, e.g. if an
+        // assertion failed inside a mount hook.
+        println(s"Unhandled errors in `${test.name}`: ${leaked.map(AirstreamError.getFullMessage).mkString("; ")}")
+      }
       outcome
     }
   }
 
   /** A fresh [[EventTracker]] for asserting on the ordered sequence of element / lifecycle events. */
   def createEventTracker(): EventTracker = new EventTracker()
+
+  /** Assert the EXACT messages of all unhandled Airstream errors reported since the test
+    * started, or since the last time this was called, in order. Pass no arguments to
+    * assert that there were none.
+    *
+    * Errors that are never asserted fail the test, so this is only needed for errors
+    * that are expected, and to pin which section of the test does or doesn't report
+    * them.
+    *
+    * {{{
+    *   withClue("unmount:") {
+    *     isShown.set(false)
+    *     tracker.assertEvents(_.unmounted("a")).clear()
+    *     assertUnhandledErrors("error in a's unmount hook")
+    *   }
+    * }}}
+    */
+  def assertUnhandledErrors(
+    expectedMessages: String*
+  )(implicit
+    pos: Position
+  ): Unit = {
+    val actualMessages = leakedErrors.toList.map(_.getMessage)
+    leakedErrors.clear()
+    if (actualMessages != expectedMessages.toList) {
+      fail(
+        "Unhandled errors mismatch.\n" +
+          s"  expected (${expectedMessages.size}): ${expectedMessages.mkString("[", "; ", "]")}\n" +
+          s"  actual   (${actualMessages.size}): ${actualMessages.mkString("[", "; ", "]")}"
+      )
+    }
+  }
 
   /** Run `body` with unhandled Airstream errors collected into the provided buffer instead of
     * counting as leaks, restoring the suite's default leak collector afterwards even if `body`

@@ -4,6 +4,10 @@ import com.raquo.airstream.core.Source
 import com.raquo.laminar.api.L
 import com.raquo.laminar.api.L._
 import com.raquo.laminar.inserters.DynamicInserter
+import com.raquo.laminar.modifiers.Binder
+import com.raquo.laminar.nodes.ReactiveElement
+import org.scalactic.source.Position
+import org.scalatest.Assertions
 
 import scala.collection.mutable
 
@@ -16,6 +20,8 @@ import scala.collection.mutable
   *  - `element-create:<id>` — a tracked element was BUILT (at `tracker.createDiv(id)` / `createSpan(id))
   *  - `mount:<id>` / `unmount:<id>` — that element mounted / unmounted
   *  - `text-update:<id>:<value>` — a tracked `text <--` (see [[text]]) rendered `<value>`
+  *  - `received:<id>:<value>` — a tracked subscription (see [[receive]]) received
+  *    `<value>`
   *  - any string pushed via [[logRaw]] — an arbitrary caller-defined event
   *
   * The primary way to assert is [[assertEvents]], which pins the EXACT ordered sequence of events
@@ -67,6 +73,15 @@ class EventTracker {
       value
     }
 
+  /** A subscription that logs every received value as `received:<id>:<value>`.
+    *
+    * Use this to check whether an element's subscriptions are active (exactly once). */
+  def receive[V](id: String, source: Source[V]): Binder[ReactiveElement.Base] =
+    source.toObservable --> { value =>
+      log += s"received:$id:$value"
+      ()
+    }
+
   /** Push an arbitrary raw event string into the log (matched by `_.rawEvent(...)`). */
   def logRaw(event: String): this.type = {
     log += event
@@ -81,11 +96,16 @@ class EventTracker {
     * yields the single event string it must equal. The actual log must equal the expected list
     * element-for-element; any extra, missing, or reordered event fails. Pass no arguments to
     * assert that no events occurred. */
-  def assertEvents(expected: (EventTracker.Match.type => String)*): this.type = {
+  def assertEvents(
+    expected: (EventTracker.Match.type => String)*
+  )(implicit
+    pos: Position
+  ): this.type = {
     val expectedEvents = expected.iterator.map(_(EventTracker.Match)).toList
     val actualEvents = log.toList
     if (actualEvents != expectedEvents) {
-      throw new AssertionError(
+      // `withClue` can only add its clue to ScalaTest's own exceptions
+      Assertions.fail(
         "Event sequence mismatch.\n" +
           s"  expected (${expectedEvents.size}): [${expectedEvents.mkString(", ")}]\n" +
           s"  actual   (${actualEvents.size}): [${actualEvents.mkString(", ")}]"
@@ -95,7 +115,7 @@ class EventTracker {
   }
 
   /** Assert that no events were logged. */
-  def assertNoEvents: this.type = assertEvents()
+  def assertNoEvents(implicit pos: Position): this.type = assertEvents()
 
   private def track[El <: HtmlElement](el: El, id: String): El = {
     log += s"element-create:$id"
@@ -130,5 +150,8 @@ object EventTracker {
 
     /** Matches `text-update:<id>:<text>` — a tracked `text <--` rendered `text`. */
     def textUpdated(id: String, text: String): String = s"text-update:$id:$text"
+
+    /** Matches `received:<id>:<value>` — a tracked subscription received `value`. */
+    def received[V](id: String, value: V): String = s"received:$id:$value"
   }
 }
