@@ -2,7 +2,7 @@ package com.raquo.laminar.nodes
 
 import com.raquo.airstream.core._
 import com.raquo.airstream.eventbus.{EventBus, WriteBus}
-import com.raquo.airstream.ownership.{DynamicSubscription, Subscription}
+import com.raquo.airstream.ownership.{DynamicOwner, DynamicSubscription, Subscription}
 import com.raquo.ew.JsArray
 import com.raquo.laminar.api.L
 import com.raquo.laminar.domapi.DomApi
@@ -348,11 +348,18 @@ object ReactiveElement {
   //   DynamicSubscription.combine(element.dynamicOwner, subscriptions)
   // }
 
-  // #TODO[API] Maybe expose the more detailed ActivationState...
+  /** Whether this element is mounted, unmounted, or in the process of
+    * switching between those two states.
+    */
+  def activationState(element: ReactiveElement.Base): DynamicOwner.ActivationState = {
+    element.dynamicOwner.activationState
+  }
+
   /** Whether this element is currently mounted
     * (i.e. its subscriptions are currently active).
     *
     * Note: Also true while it's being mounted or unmounted.
+    *       Use [[activationState]] if you need to tell those apart.
     */
   def isActive(element: ReactiveElement.Base): Boolean = {
     element.dynamicOwner.maybeCurrentOwner.isDefined

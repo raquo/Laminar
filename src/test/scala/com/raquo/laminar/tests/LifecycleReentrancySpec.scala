@@ -1,5 +1,6 @@
 package com.raquo.laminar.tests
 
+import com.raquo.airstream.ownership.DynamicOwner.ActivationState
 import com.raquo.laminar.api.L._
 import com.raquo.laminar.nodes.{DetachedRoot, ReactiveElement}
 import com.raquo.laminar.utils.{EventTracker, LifecycleSpec}
@@ -692,6 +693,223 @@ class LifecycleReentrancySpec extends LifecycleSpec {
       ).clear()
       f.assertReceivesEvents(isActive = true)
       expectNode(expectedRoot)
+      assertUnhandledErrors()
+    }
+  }
+
+  // -- Adding modifiers to an element from its own unmount hook --
+
+  // #Note: The element counts as already unmounted at that point, so these modifiers only
+  //  take effect on its next mount.
+
+  for {
+    placement <- Placements.all
+    ignoreAlreadyMounted <- List(true, false)
+    (hookName, makeHook) <- List[(String, EventTracker => Modifier[HtmlElement])](
+      "onMountCallback" -> { (tracker: EventTracker) =>
+        onMountCallback[HtmlElement](
+          _ => { val _ = tracker.logRaw("hook-mount") },
+          ignoreAlreadyMounted
+        )
+      },
+      "onMountUnmountCallbackWithState" -> { (tracker: EventTracker) =>
+        onMountUnmountCallbackWithState[HtmlElement, String](
+          mount = _ => { val _ = tracker.logRaw("hook-mount"); "state" },
+          unmount = (_: HtmlElement, maybeState: Option[String]) => { val _ = tracker.logRaw(s"hook-unmount:$maybeState") },
+          ignoreAlreadyMounted
+        )
+      },
+      "onMountInsert" -> { (tracker: EventTracker) =>
+        onMountInsert[HtmlElement](
+          _ => {
+            tracker.logRaw("hook-mount")
+            child.text <-- Val("inserted")
+          },
+          ignoreAlreadyMounted
+        )
+      }
+    )
+  } {
+    it(s"$hookName(ignoreAlreadyMounted = $ignoreAlreadyMounted) added from an unmount hook runs on every mount after that – via ${placement.name}") {
+      val isInsert = hookName == "onMountInsert"
+      val hasUnmount = hookName == "onMountUnmountCallbackWithState"
+      lazy val f: PlacementFixture = new PlacementFixture(placement)(
+        Modifier[HtmlElement](el => bindOneTimeUnmountHook(el) {
+          val _ = el.amend(makeHook(f.tracker))
+        })
+      )
+      mount(f.root)
+      f.tracker.clear()
+
+      withClue("remove el – the new hook does not run:") {
+        f.isShown.set(false)
+        f.assertUnmountEvents(
+          _.unmounted("el"),
+          _.unmounted("inner")
+        )
+        f.expectHidden()
+      }
+
+      for (ix <- 1 to 2) {
+        withClue(s"show el again #$ix:") {
+          f.isShown.set(true)
+          f.assertMountEvents(
+            _.mounted("el"),
+            _.mounted("inner"),
+            _.rawEvent("hook-mount")
+          )
+          if (isInsert) {
+            expectNode(f.expectedRoot(
+              isShown = true,
+              maybeEl = Some(div.of("el", span of "inner", sentinel, sentinel, "inserted"))
+            ))
+          } else {
+            f.expectShown()
+          }
+        }
+
+        withClue(s"remove el again #$ix:") {
+          f.isShown.set(false)
+          if (hasUnmount) {
+            f.assertUnmountEvents(
+              _.unmounted("el"),
+              _.unmounted("inner"),
+              _.rawEvent("hook-unmount:Some(state)")
+            )
+          } else {
+            f.assertUnmountEvents(
+              _.unmounted("el"),
+              _.unmounted("inner")
+            )
+          }
+          f.expectHidden()
+        }
+      }
+      assertUnhandledErrors()
+    }
+  }
+
+  Placements.all.foreach { placement =>
+
+    it(s"subscription and child added from an unmount hook are not started until the next mount – via ${placement.name}") {
+      val signal = Val(1)
+      lazy val f: PlacementFixture = new PlacementFixture(placement)(
+        Modifier[HtmlElement](el => bindOneTimeUnmountHook(el) {
+          val _ = el.amend(
+            f.tracker.receive("new-sub", signal),
+            newChild
+          )
+        })
+      )
+      lazy val newChild = f.tracker.createSpan("new-child")
+      mount(f.root)
+      val _ = newChild // create it now, so that this event is cleared too
+      f.tracker.clear()
+
+      withClue("remove el:") {
+        f.isShown.set(false)
+        f.assertUnmountEvents(
+          _.unmounted("el"),
+          _.unmounted("inner")
+        )
+        f.expectHidden()
+      }
+
+      withClue("show el again:") {
+        f.isShown.set(true)
+        f.assertMountEvents(
+          _.mounted("el"),
+          _.mounted("inner"),
+          _.received("new-sub", 1),
+          _.mounted("new-child")
+        )
+        expectNode(f.expectedRoot(
+          isShown = true,
+          maybeEl = Some(div.of("el", span of "inner", span of "new-child"))
+        ))
+      }
+
+      withClue("remove el again:") {
+        f.isShown.set(false)
+        f.assertUnmountEvents(
+          _.unmounted("el"),
+          _.unmounted("inner"),
+          _.unmounted("new-child")
+        )
+        f.expectHidden()
+        assertUnhandledErrors()
+      }
+    }
+  }
+
+  it("activationState tells apart mounting, mounted, unmounting and unmounted elements") {
+    val tracker = createEventTracker()
+
+    def logState(el: ReactiveElement.Base): Unit = {
+      val state = ReactiveElement.activationState(el)
+      val name = state match {
+        case ActivationState.Inactive => "inactive"
+        case ActivationState.Activating(_) => "activating"
+        case ActivationState.Active(_) => "active"
+        case ActivationState.Deactivating(_) => "deactivating"
+      }
+      val _ = tracker.logRaw(s"$name:${state.isActiveOrActivating}")
+    }
+
+    val el = div(
+      onMountUnmountCallback[HtmlElement](
+        mount = ctx => logState(ctx.thisNode),
+        unmount = el => logState(el)
+      )
+    )
+    logState(el)
+    mount(el)
+    logState(el)
+    unmount()
+    logState(el)
+
+    tracker.assertEvents(
+      _.rawEvent("inactive:false"),
+      _.rawEvent("activating:true"),
+      _.rawEvent("active:true"),
+      _.rawEvent("deactivating:false"),
+      _.rawEvent("inactive:false")
+    )
+    assertUnhandledErrors()
+  }
+
+  it("mounted element moved to a parent that is being unmounted is unmounted until the next mount") {
+    val tracker = createEventTracker()
+    val isShown = Var(true)
+    val parent: HtmlElement = tracker.createDiv("parent")
+    val oldParent = div("old")
+    val el: HtmlElement = tracker.createSpan("el")
+    oldParent.amend(el)
+    bindOneTimeUnmountHook(parent) {
+      val _ = parent.amend(el)
+    }
+    mount(div(
+      child.maybe <-- isShown.signal.map(if (_) Some(parent) else None),
+      oldParent
+    ))
+    tracker.clear()
+
+    withClue("unmount the new parent:") {
+      isShown.set(false)
+      tracker.assertEvents(
+        _.unmounted("parent"),
+        _.unmounted("el")
+      ).clear()
+      expectNode(div.of(sentinel, emptyCommentNode, div of "old"))
+    }
+
+    withClue("mount the new parent:") {
+      isShown.set(true)
+      tracker.assertEvents(
+        _.mounted("parent"),
+        _.mounted("el")
+      ).clear()
+      expectNode(div.of(sentinel, div.of("parent", span of "el"), div of "old"))
       assertUnhandledErrors()
     }
   }

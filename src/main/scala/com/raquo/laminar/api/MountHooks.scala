@@ -101,7 +101,7 @@ trait MountHooks {
     ignoreAlreadyMounted: Boolean = false
   ): Modifier[El] = {
     Modifier[El] { element =>
-      var ignoreNextActivation = ignoreAlreadyMounted && ReactiveElement.isActive(element)
+      var ignoreNextActivation = ignoreAlreadyMounted && ReactiveElement.activationState(element).isActiveOrActivating
       // Owns the spot's content while we wait for the element (Web Component) to be ready.
       // Never placed in the DOM, so never active.
       lazy val parkingOwner = new SentinelNode
@@ -171,8 +171,9 @@ trait MountHooks {
     * synchronously on mount instead, don't use `onMount*`: e.g.
     * `EventStream.fromValue(()) --> (_ => ...)` or plain `attr <-- ` subscriptions.
     *
-    * If you apply this modifier to an element that is already mounted, the callback
-    * will not fire until and unless it is unmounted and mounted again.
+    * If you apply this modifier to an element that is already mounted, the callback fires
+    * right away, unless `ignoreAlreadyMounted` is `true`: then, it will not fire until and
+    * unless the element is unmounted and mounted again.
     *
     * @param ignoreAlreadyMounted If `false`, the `fn` mount callback will be called even if the
     *                             element has already been mounted by the time this modifier is
@@ -184,7 +185,7 @@ trait MountHooks {
     ignoreAlreadyMounted: Boolean = false
   ): Modifier[El] = {
     Modifier[El] { element =>
-      var ignoreNextActivation = ignoreAlreadyMounted && ReactiveElement.isActive(element)
+      var ignoreNextActivation = ignoreAlreadyMounted && ReactiveElement.activationState(element).isActiveOrActivating
       // Identifies the latest mount, so a deferred callback can tell whether
       // its mount is still the current one after an async wait.
       var latestMountId = 0
@@ -278,7 +279,7 @@ trait MountHooks {
     ignoreAlreadyMounted: Boolean
   ): Modifier[El] = {
     Modifier[El] { element =>
-      var ignoreNextActivation = ignoreAlreadyMounted && ReactiveElement.isActive(element)
+      var ignoreNextActivation = ignoreAlreadyMounted && ReactiveElement.activationState(element).isActiveOrActivating
       var state: Option[A] = None
       ReactiveElement.bindSubscriptionUnsafe[El](element) { c =>
         // Per-cycle flag (this closure runs fresh on each mount): true while a
@@ -332,7 +333,7 @@ trait MountHooks {
         DomApi.debugNodeDescription(el.ref)
     }
     Modifier { element =>
-      val alreadyMounted = ReactiveElement.isActive(element)
+      val alreadyMounted = ReactiveElement.activationState(element).isActiveOrActivating
       var mountIx = 0
       ReactiveElement.bindSubscriptionUnsafe(element) { c =>
         mountIx += 1
