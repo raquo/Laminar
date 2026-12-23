@@ -659,5 +659,4 @@ class SlotSpec extends UnitSpec {
     }
   }
 
-
 }

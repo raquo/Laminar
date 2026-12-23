@@ -43,7 +43,7 @@ class InserterMoveSpec extends UnitSpec {
   //    written once and registered against both layouts. `expectRoot` wraps each list's content in
   //    that list's own leading + trailing sentinels, then composes the two per the layout.
 
-  private sealed trait Layout { def name: String }
+  sealed private trait Layout { def name: String }
   private case object SameParent extends Layout { val name = "same-parent" }
   private case object CrossParent extends Layout { val name = "cross-parent" }
 

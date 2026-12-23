@@ -709,7 +709,6 @@ class InserterIntruderSpec extends UnitSpec {
     }
   }
 
-
   it("`children.command <--` ReplaceAll without minimizeDiff removes the intruder") {
     val tracker = createEventTracker()
     val cmdBus = new EventBus[CollectionCommand[Node]]

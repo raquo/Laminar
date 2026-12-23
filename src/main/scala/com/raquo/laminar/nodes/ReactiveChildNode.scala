@@ -67,7 +67,7 @@ with OwnerNode[Ref] {
     maybeNextParentAndOwner: Option[(ParentNode.Base, OwnerNode.Base)]
   ): Boolean = {
     dynamicOwner.maybeCurrentOwner.isDefined &&
-      !maybeNextParentAndOwner.exists(_._2.dynamicOwner.maybeCurrentOwner.isDefined)
+    !maybeNextParentAndOwner.exists(_._2.dynamicOwner.maybeCurrentOwner.isDefined)
   }
 
   private def setPilotOwner(

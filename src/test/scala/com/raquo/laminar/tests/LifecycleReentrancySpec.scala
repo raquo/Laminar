@@ -734,9 +734,11 @@ class LifecycleReentrancySpec extends LifecycleSpec {
       val isInsert = hookName == "onMountInsert"
       val hasUnmount = hookName == "onMountUnmountCallbackWithState"
       lazy val f: PlacementFixture = new PlacementFixture(placement)(
-        Modifier[HtmlElement](el => bindOneTimeUnmountHook(el) {
-          val _ = el.amend(makeHook(f.tracker))
-        })
+        Modifier[HtmlElement] { el =>
+          bindOneTimeUnmountHook(el) {
+            val _ = el.amend(makeHook(f.tracker))
+          }
+        }
       )
       mount(f.root)
       f.tracker.clear()
@@ -794,12 +796,14 @@ class LifecycleReentrancySpec extends LifecycleSpec {
     it(s"subscription and child added from an unmount hook are not started until the next mount – via ${placement.name}") {
       val signal = Val(1)
       lazy val f: PlacementFixture = new PlacementFixture(placement)(
-        Modifier[HtmlElement](el => bindOneTimeUnmountHook(el) {
-          val _ = el.amend(
-            f.tracker.receive("new-sub", signal),
-            newChild
-          )
-        })
+        Modifier[HtmlElement] { el =>
+          bindOneTimeUnmountHook(el) {
+            val _ = el.amend(
+              f.tracker.receive("new-sub", signal),
+              newChild
+            )
+          }
+        }
       )
       lazy val newChild = f.tracker.createSpan("new-child")
       mount(f.root)

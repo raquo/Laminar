@@ -3,7 +3,7 @@ package com.raquo.laminar.domapi
 import org.scalajs.dom
 
 import scala.scalajs.js
-import scala.scalajs.js.{JavaScriptException, |}
+import scala.scalajs.js.JavaScriptException
 
 trait DomTreeRaw {
 

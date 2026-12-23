@@ -4,9 +4,9 @@ import com.raquo.domtestutils.matching.Rule
 import com.raquo.laminar.api.L._
 import com.raquo.laminar.domapi.{DomApi, DomError}
 import com.raquo.laminar.fixtures.TestableOwner
-import com.raquo.laminar.inserters.{CollectionCommand, DynamicInserter, InsertContext, Inserter}
+import com.raquo.laminar.inserters.{CollectionCommand, InsertContext, Inserter}
+import com.raquo.laminar.inserters.CollectionCommand._
 import com.raquo.laminar.nodes.SentinelNode
-import com.raquo.laminar.inserters.CollectionCommand.{Append, Insert, Prepend, Remove, RemoveAll, Replace, ReplaceAll}
 import com.raquo.laminar.utils.UnitSpec
 import org.scalajs.dom
 

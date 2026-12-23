@@ -98,9 +98,9 @@ object DerivedStyleBuilder {
     */
   private def isAllowedCalcChar(c: Char): Boolean = {
     (c >= 'a' && c <= 'z') ||
-      (c >= 'A' && c <= 'Z') ||
-      (c >= '0' && c <= '9') ||
-      calcAllowedSymbols.indexOf(c.toInt) >= 0
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9') ||
+    calcAllowedSymbols.indexOf(c.toInt) >= 0
   }
 
   /** See [[DerivedStyleBuilder.encodeCalcValue]] for validation contract.
@@ -166,9 +166,9 @@ object DerivedStyleBuilder {
     */
   private def isAllowedLineNameChar(c: Char): Boolean = {
     (c >= 'a' && c <= 'z') ||
-      (c >= 'A' && c <= 'Z') ||
-      (c >= '0' && c <= '9') ||
-      " \t\n\r\f-_".indexOf(c.toInt) >= 0
+    (c >= 'A' && c <= 'Z') ||
+    (c >= '0' && c <= '9') ||
+    " \t\n\r\f-_".indexOf(c.toInt) >= 0
   }
 
   /** Finds the characters that could end a CSS string early in `url("str")` */

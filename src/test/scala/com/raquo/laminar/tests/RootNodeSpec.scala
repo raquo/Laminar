@@ -154,11 +154,13 @@ class RootNodeSpec extends UnitSpec {
 
   it("unmount() from an unmount hook is reported, and does not interrupt the outer unmount()") {
     var isNested = true
-    val f = new Fixture(onUnmount = f => if (isNested) {
-      assertEquals(f.root.unmount(), false)
-      // Hooks run before the element is removed
-      assertEquals(f.el.ref.parentNode, f.container)
-    })
+    val f = new Fixture(onUnmount = f =>
+      if (isNested) {
+        assertEquals(f.root.unmount(), false)
+        // Hooks run before the element is removed
+        assertEquals(f.el.ref.parentNode, f.container)
+      }
+    )
     f.tracker.clear()
 
     // --
@@ -177,9 +179,11 @@ class RootNodeSpec extends UnitSpec {
 
   it("mount() from an unmount hook is refused") {
     var isNested = true
-    val f = new Fixture(onUnmount = f => if (isNested) {
-      val _ = f.root.mount()
-    })
+    val f = new Fixture(onUnmount = f =>
+      if (isNested) {
+        val _ = f.root.mount()
+      }
+    )
     f.tracker.clear()
 
     // --
@@ -198,9 +202,11 @@ class RootNodeSpec extends UnitSpec {
 
   it("mount() from a mount hook is reported, and does not interrupt the outer mount()") {
     var isNested = false
-    val f = new Fixture(onMount = f => if (isNested) {
-      assertEquals(f.root.mount(), false)
-    })
+    val f = new Fixture(onMount = f =>
+      if (isNested) {
+        assertEquals(f.root.mount(), false)
+      }
+    )
     f.root.unmount()
     f.tracker.clear()
 
@@ -265,9 +271,10 @@ class RootNodeSpec extends UnitSpec {
     // This runs before the child is mounted
     DynamicSubscription.subscribeCallback(
       f.root.dynamicOwner,
-      _ => if (isNested) {
-        val _ = f.root.unmount()
-      }
+      _ =>
+        if (isNested) {
+          val _ = f.root.unmount()
+        }
     )
     f.root.unmount()
     f.tracker.clear()
@@ -358,12 +365,14 @@ class RootNodeSpec extends UnitSpec {
 
   it("mount() by an observer of an event emitted on start, during unmount()") {
     var isNested = true
-    val f = new Fixture(onUnmount = f => if (isNested) {
-      val _ = EventStream.fromValue(()).foreach { _ =>
-        f.assertUnmounted() // including from the DOM
-        assertEquals(f.root.mount(), true)
-      }(using unsafeWindowOwner)
-    })
+    val f = new Fixture(onUnmount = f =>
+      if (isNested) {
+        val _ = EventStream.fromValue(()).foreach { _ =>
+          f.assertUnmounted() // including from the DOM
+          assertEquals(f.root.mount(), true)
+        }(using unsafeWindowOwner)
+      }
+    )
     f.tracker.clear()
 
     // --

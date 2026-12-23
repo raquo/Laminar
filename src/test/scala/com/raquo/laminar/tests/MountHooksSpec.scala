@@ -408,7 +408,6 @@ class MountHooksSpec extends UnitSpec {
     assert(numBindCalls == 10)
     assert(numSignalCalls == 1)
 
-
     // 7 subs:
     // - onMountInsert's sentinel's pilot subscription, and in that sentinel:
     //   - onMountInsert itself

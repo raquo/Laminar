@@ -477,7 +477,7 @@ class NestedInsertersSpec extends UnitSpec {
     tracker.clear()
 
     val nodes = List(a, b)
-    val wrapper1: Inserter = nodes      // fresh wrapper over a, b
+    val wrapper1: Inserter = nodes // fresh wrapper over a, b
     val wrapper2: Inserter = List(a, b) // ANOTHER fresh wrapper over the same a, b
     val itemsVar = Var(List(wrapper1))
 

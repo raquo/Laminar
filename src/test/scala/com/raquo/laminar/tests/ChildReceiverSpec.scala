@@ -8,7 +8,6 @@ import com.raquo.laminar.nodes.ChildNode
 import com.raquo.laminar.utils.UnitSpec
 import org.scalajs.dom
 
-
 class ChildReceiverSpec extends UnitSpec {
 
   private val text0 = randomString("text0_")

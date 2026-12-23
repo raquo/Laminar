@@ -16,7 +16,7 @@ class SlotStealingSpec extends UnitSpec {
   // from "another list stole it". `SiblingSlots` builds both layouts so a steal choreography can
   // run against each without duplicating it.
 
-  private sealed trait Layout { def name: String }
+  sealed private trait Layout { def name: String }
   private case object SameParent extends Layout { val name = "same-parent" }
   private case object CrossParent extends Layout { val name = "cross-parent" }
 

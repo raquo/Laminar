@@ -38,15 +38,18 @@ class ReadinessGate {
   private val readyElements: mutable.Buffer[dom.Element] = mutable.Buffer()
 
   val tag: CustomHtmlTag[dom.html.Element] = new CustomHtmlTag[dom.html.Element](
-    AsyncComponent.tagName,
-    whenElementRendered = (el: dom.Element) => (callback: () => Unit) => {
-      if (readyElements.exists(_ eq el)) {
-        callback()
-      } else {
-        pending += ((el, callback))
-      }
-      ()
-    }
+    name =
+      AsyncComponent.tagName,
+    whenElementRendered =
+      (el: dom.Element) =>
+        (callback: () => Unit) => {
+          if (readyElements.exists(_ eq el)) {
+            callback()
+          } else {
+            pending += ((el, callback))
+          }
+          ()
+        }
   )
 
   /** From now on, readiness callbacks for `element` run right away, as for an element that
