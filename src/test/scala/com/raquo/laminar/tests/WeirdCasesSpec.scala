@@ -644,7 +644,8 @@ class WeirdCasesSpec extends UnitSpec {
     assert(!ReactiveElement.isActive(eric))
   }
 
-  // Laminar version of https://github.com/raquo/Airstream/issues/144 – airstream has a lot more tests on that.
+  // Laminar version of https://github.com/raquo/Airstream/issues/144
+  // See StartEventOrderSpec and MergeStreamStartTransactionOrderSpec in Airstream.
   it("MergeStream order inside new Transaction – Airstream #144") {
     val effects = mutable.Buffer[Effect[Int]]()
 
@@ -660,11 +661,12 @@ class WeirdCasesSpec extends UnitSpec {
       mergeStream.foreach(v => effects += Effect("mergeStream", v))(using owner)
     }
 
+    // stream2 was started first, so its event is sent first
     effects.toList shouldBe List(
       Effect("stream2", 2),
+      Effect("mergeStream", 2),
       Effect("stream1", 1),
-      Effect("mergeStream", 1),
-      Effect("mergeStream", 2)
+      Effect("mergeStream", 1)
     )
   }
 }
