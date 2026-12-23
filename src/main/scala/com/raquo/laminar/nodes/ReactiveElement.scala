@@ -348,8 +348,14 @@ object ReactiveElement {
   //   DynamicSubscription.combine(element.dynamicOwner, subscriptions)
   // }
 
+  // #TODO[API] Maybe expose the more detailed ActivationState...
+  /** Whether this element is currently mounted
+    * (i.e. its subscriptions are currently active).
+    *
+    * Note: Also true while it's being mounted or unmounted.
+    */
   def isActive(element: ReactiveElement.Base): Boolean = {
-    element.dynamicOwner.isActive
+    element.dynamicOwner.maybeCurrentOwner.isDefined
   }
 
   /** You should not need this, we're just exposing this for testing.

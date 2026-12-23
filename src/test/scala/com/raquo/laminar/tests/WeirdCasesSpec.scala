@@ -192,8 +192,8 @@ class WeirdCasesSpec extends UnitSpec {
     // would have been killed during `setOwner`, and it never obtained a new one.
     // Honestly I'm not sure why, but it must have something to do with the timing.
     // During activation and deactivation the code that executes on activation and
-    // deactivation can see temporary inconsistencies between isActive status of
-    // owner and its subscriptions.
+    // deactivation can see temporary inconsistencies between the activation states
+    // of the owner and its subscriptions.
     //
     // If you remove "if (maybeCurrentOwner.contains(nextOwner)) {" check in Airstream,
     // this test should fail (unless we have since added a similar check on laminar side).

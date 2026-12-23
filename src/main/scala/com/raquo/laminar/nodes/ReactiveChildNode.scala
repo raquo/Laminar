@@ -24,7 +24,7 @@ trait ReactiveChildNode[+Ref <: dom.Node]
 extends ChildNode[Ref]
 with OwnerNode[Ref] {
 
-  // @Warning[Fragile] deactivate should not need an isActive guard.
+  // @Warning[Fragile] deactivate should not need to check that dynamicOwner is active.
   //  If Laminar starts to cause exceptions here, we need to find the root cause.
   /** This subscription activates and deactivates this node's subscriptions when mounting and
     * unmounting this node. In terms of memory management it's ok because a detached node will
@@ -66,7 +66,8 @@ with OwnerNode[Ref] {
   private def isUnmounting(
     maybeNextParentAndOwner: Option[(ParentNode.Base, OwnerNode.Base)]
   ): Boolean = {
-    dynamicOwner.isActive && !maybeNextParentAndOwner.exists(_._2.dynamicOwner.isActive)
+    dynamicOwner.maybeCurrentOwner.isDefined &&
+      !maybeNextParentAndOwner.exists(_._2.dynamicOwner.maybeCurrentOwner.isDefined)
   }
 
   private def setPilotOwner(

@@ -2,7 +2,7 @@ package com.raquo.laminar.tests
 
 import com.raquo.laminar.api.L._
 import com.raquo.laminar.nodes.{DetachedRoot, ReactiveElement}
-import com.raquo.laminar.utils.LifecycleSpec
+import com.raquo.laminar.utils.{EventTracker, LifecycleSpec}
 import org.scalajs.dom
 
 import scala.util.{Failure, Success, Try}
@@ -815,7 +815,7 @@ class LifecycleReentrancySpec extends LifecycleSpec {
       def hook(): Unit = {
         tracker.logRaw("hook")
         val error = intercept[Exception](root.deactivate())
-        assert(error.getMessage.contains("already iterating"), error.getMessage)
+        assert(error.getMessage.contains("it is currently activating"), error.getMessage)
       }
 
       if (isOneTimeHook) {
@@ -839,6 +839,227 @@ class LifecycleReentrancySpec extends LifecycleSpec {
         root.deactivate()
         tracker.assertEvents(_.unmounted("inner")).clear()
         assertEquals(root.isActive, false)
+        assertUnhandledErrors()
+      }
+    }
+  }
+
+  // -- Unmounting an element from its own signal observer, while it's mounting --
+
+  /** When `el` is mounted while `isAllowed` is false, it calls `unmountSelf`, from an
+    * observer of the signal's initial value. Unlike events emitted on start, that value is
+    * sent right away, when `el` is only partially mounted.
+    *
+    * @param isFirst Whether this is the first or the last subscription of `el`
+    */
+  private class SelfUnmountFixture(isFirst: Boolean)(unmountSelf: Div => Unit) {
+
+    val tracker: EventTracker = createEventTracker()
+
+    val isAllowed: Var[Boolean] = Var(false)
+
+    private val bus = new EventBus[Int]
+
+    val el: Div = div("el")
+
+    locally {
+      val selfUnmount = isAllowed.signal --> { isAllowed =>
+        if (!isAllowed) {
+          tracker.logRaw("unmount self")
+          unmountSelf(el)
+        }
+      }
+      val inner = tracker.createSpan("inner", tracker.receive("inner", bus.events))
+      if (isFirst) el.amend(selfUnmount, inner) else el.amend(inner, selfUnmount)
+      tracker.clear()
+    }
+
+    /** `el` mounts all of its children even if it's being unmounted
+      *
+      * @param isUnmounted Whether `el` is then unmounted
+      */
+    def assertMountEvents(isUnmounted: Boolean): Unit = {
+      val mountEvents: List[EventTracker.Match.type => String] =
+        if (isFirst) {
+          List(_.rawEvent("unmount self"), _.mounted("inner"))
+        } else {
+          List(_.mounted("inner"), _.rawEvent("unmount self"))
+        }
+      val unmountEvents: List[EventTracker.Match.type => String] =
+        if (isUnmounted) List(_.unmounted("inner")) else Nil
+      tracker.assertEvents((mountEvents ++ unmountEvents): _*).clear()
+    }
+
+    def assertActive(isActive: Boolean): Unit = {
+      assertEquals(ReactiveElement.isActive(el), isActive)
+      bus.emit(1)
+      if (isActive) {
+        tracker.assertEvents(_.received("inner", 1)).clear()
+      } else {
+        tracker.assertEvents()
+      }
+    }
+  }
+
+  for (isFirst <- List(true, false)) {
+    val suffix = if (isFirst) "as its first subscription" else "as its last subscription"
+
+    // #Note: Not a final decision. This could also deactivate the element when it's done
+    //  activating, like the regular elements below.
+    it(s"DetachedRoot can't be deactivated from its element's signal observer, $suffix") {
+      lazy val detached: DetachedRoot[Div] = renderDetached(f.el, activateNow = false)
+      lazy val f: SelfUnmountFixture = new SelfUnmountFixture(isFirst)(_ => detached.deactivate())
+
+      withClue("activate:") {
+        detached.activate()
+        val owner = f.el.dynamicOwner.toString
+        assertUnhandledErrors(
+          s"ObserverError: Exception: Can not deactivate $owner: it is currently activating"
+        )
+        f.assertMountEvents(isUnmounted = false)
+        f.assertActive(true)
+      }
+
+      withClue("deactivate when it's done activating:") {
+        detached.deactivate()
+        f.tracker.assertEvents(_.unmounted("inner")).clear()
+        f.assertActive(false)
+        assertUnhandledErrors()
+      }
+
+      withClue("activate again, without deactivating:") {
+        f.isAllowed.set(true)
+        detached.activate()
+        f.tracker.assertEvents(_.mounted("inner")).clear()
+        f.assertActive(true)
+        assertUnhandledErrors()
+      }
+    }
+
+    // #TODO[Bug] This should either work without errors, or be refused. See
+    //  `RootNode.unmount()` scaladoc, and the mount hook test in `RootNodeSpec`.
+    it(s"[known bug] unmounting the root from its element's signal observer causes an error, $suffix") {
+      var isInDomOnMount = false
+      val f = new SelfUnmountFixture(isFirst)(_ => assertEquals(root.unmount(), true))
+      f.el.amend(onMountCallback(ctx => isInDomOnMount = ctx.thisNode.ref.parentNode != null))
+      f.isAllowed.set(true)
+      mount(f.el)
+      root.unmount()
+      f.isAllowed.set(false)
+      f.tracker.clear()
+
+      withClue("mount:") {
+        assertEquals(root.mount(), false)
+        assertUnhandledErrors(
+          "Attempting to use owner of unmounted `element`: #document > html > body > div#app-container"
+        )
+        f.assertMountEvents(isUnmounted = true)
+        f.assertActive(false)
+        assertEquals(f.el.ref.parentNode, null)
+      }
+
+      withClue("mount again, without unmounting:") {
+        f.isAllowed.set(true)
+        assertEquals(root.mount(), true)
+        assertEquals(isInDomOnMount, false) // should be true
+        f.tracker.assertEvents(_.mounted("inner")).clear()
+        f.assertActive(true)
+        expectNode(div of ("el", span of "inner"))
+        assertUnhandledErrors()
+      }
+
+      withClue("unmount and mount once more:") {
+        assertEquals(root.unmount(), true)
+        f.tracker.assertEvents(_.unmounted("inner")).clear()
+        f.assertActive(false)
+        assertEquals(root.mount(), true)
+        assertEquals(isInDomOnMount, true)
+        f.tracker.assertEvents(_.mounted("inner")).clear()
+        f.assertActive(true)
+        assertUnhandledErrors()
+      }
+    }
+
+    for (isParentMounted <- List(false, true)) {
+      val parentSuffix = if (isParentMounted) "in a mounted parent" else "together with its parent"
+
+      it(s"element can hide itself from its signal observer, $suffix, when mounting $parentSuffix") {
+        val isShown = Var(!isParentMounted)
+        val f = new SelfUnmountFixture(isFirst)(_ => isShown.set(false))
+
+        withClue("mount:") {
+          mount(div(child.maybe <-- isShown.signal.map(Option.when(_)(f.el))))
+          if (isParentMounted) {
+            f.tracker.assertEvents()
+            isShown.set(true)
+          }
+          f.assertMountEvents(isUnmounted = true)
+          f.assertActive(false)
+          expectNode(div of (sentinel, emptyCommentNode))
+          assertUnhandledErrors()
+        }
+
+        withClue("show again, without hiding:") {
+          f.isAllowed.set(true)
+          isShown.set(true)
+          f.tracker.assertEvents(_.mounted("inner")).clear()
+          f.assertActive(true)
+          expectNode(div of (sentinel, div of ("el", span of "inner")))
+          assertUnhandledErrors()
+        }
+      }
+    }
+
+    it(s"element can move itself to an unmounted element from its signal observer, $suffix, when mounting together with its parent") {
+      val storage = div()
+      val f = new SelfUnmountFixture(isFirst)(el => {
+        val _ = storage.amend(el)
+      })
+      val parent = div(f.el)
+
+      withClue("mount:") {
+        mount(parent)
+        f.assertMountEvents(isUnmounted = true)
+        f.assertActive(false)
+        expectNode(div)
+        expectNode(storage.ref, div of (div of ("el", span of "inner")))
+        assertUnhandledErrors()
+      }
+
+      withClue("move back, without moving to storage:") {
+        f.isAllowed.set(true)
+        parent.amend(f.el)
+        f.tracker.assertEvents(_.mounted("inner")).clear()
+        f.assertActive(true)
+        expectNode(div of (div of ("el", span of "inner")))
+        assertUnhandledErrors()
+      }
+    }
+
+    // This is an Airstream bug: `TransferableSubscription` can't properly change its owner
+    // while `setOwner` is activating it. The element should be unmounted, like when it's
+    // mounted together with its parent.
+    it(s"[known bug] element that moves itself to an unmounted element from its signal observer, $suffix, when mounting in a mounted parent, stays mounted") {
+      val storage = div()
+      val parent = div()
+      val f = new SelfUnmountFixture(isFirst)(el => {
+        val _ = storage.amend(el)
+      })
+      mount(parent)
+
+      withClue("add to parent:") {
+        parent.amend(f.el)
+        f.assertMountEvents(isUnmounted = false) // should be true
+        f.assertActive(true) // should be false
+        expectNode(div)
+        expectNode(storage.ref, div of (div of ("el", span of "inner")))
+        assertUnhandledErrors()
+      }
+
+      withClue("unmount old parent:") {
+        root.unmount()
+        f.tracker.assertEvents(_.unmounted("inner")).clear() // should be no events
+        f.assertActive(false)
         assertUnhandledErrors()
       }
     }

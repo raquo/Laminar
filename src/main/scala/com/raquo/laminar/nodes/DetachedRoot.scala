@@ -16,18 +16,34 @@ class DetachedRoot[+El <: ReactiveElement.Base](
 
   @inline def ref: node.ref.type = node.ref
 
-  /** Start the element's subscriptions, as if it was mounted. */
+  /** Start the element's subscriptions, as if it was mounted.
+    *
+    * Note: If they're already active, this does nothing, except send an error to
+    * Airstream's unhandled errors.
+    *
+    * @throws Exception if called while this element is being deactivated.
+    */
   def activate(): Unit = {
     node.dynamicOwner.activate()
   }
 
-  /** Stop the element's subscriptions, as if it was unmounted. */
+  /** Stop the element's subscriptions, as if it was unmounted.
+    *
+    * Note: If they're already inactive, this does nothing, except send an error to
+    * Airstream's unhandled errors.
+    *
+    * @throws Exception if called while this element is being activated, e.g. from a
+    *                   mount hook, or from an observer of a signal's initial value.
+    */
   def deactivate(): Unit = {
     node.dynamicOwner.deactivate()
   }
 
-  /** Returns true if the element's subscriptions are currently active. */
+  /** Whether this element is active (and thus its subscriptions are active).
+    *
+    * Note: Also `true` while this element is being activated or deactivated.
+    */
   def isActive: Boolean = {
-    node.dynamicOwner.isActive
+    node.dynamicOwner.maybeCurrentOwner.isDefined
   }
 }
