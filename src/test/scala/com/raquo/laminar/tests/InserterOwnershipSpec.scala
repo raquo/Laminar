@@ -15,6 +15,115 @@ import scala.scalajs.js
   */
 class InserterOwnershipSpec extends UnitSpec {
 
+  it("REFERENCE: a child moved by its mount hook leaves the next static sibling in place") {
+    val tracker = createEventTracker()
+    val overlay = div()
+    val e = tracker.createSpan("E", onMountCallback(ctx => overlay.amend(ctx.thisNode)))
+    val f = tracker.createSpan("F")
+    tracker.clear()
+
+    mount(div(overlay, div(e, f)))
+    tracker.assertEvents(
+      _.mounted("E"),
+      _.mounted("F")
+    ).clear()
+    expectNode(div.of(div.of(span of "E"), div.of(span of "F")))
+  }
+
+  it("a list keeps placing siblings when the first item's mount hook moves it to another parent") {
+    val tracker = createEventTracker()
+    val overlay = div()
+    val e = tracker.createSpan("E", onMountCallback(ctx => overlay.amend(ctx.thisNode)))
+    val f = tracker.createSpan("F")
+    tracker.clear()
+    val items = Var(List(e, f))
+
+    mount(div(overlay, div(children <-- items.signal)))
+    tracker.assertEvents(
+      _.mounted("E"),
+      _.mounted("F")
+    ).clear()
+    expectNode(div.of(div.of(span of "E"), div.of(sentinel, span of "F", sentinel)))
+
+    // --
+
+    items.set(List(e, f))
+    tracker.assertNoEvents.clear()
+    expectNode(div.of(div.of(), div.of(sentinel, span of "E", span of "F", sentinel)))
+
+    // --
+
+    items.set(Nil)
+    tracker.assertEvents(
+      _.unmounted("E"),
+      _.unmounted("F")
+    ).clear()
+    expectNode(div.of(div.of(), div.of(sentinel, sentinel)))
+  }
+
+  it("REFERENCE: ReplaceAll without diffing keeps siblings inside a nested list after a mount hook moves an item") {
+    checkSiblingPlacement(Some(false))
+  }
+
+  it("ReplaceAll with diffing keeps siblings inside a nested list after a mount hook moves an item") {
+    checkSiblingPlacement(Some(true))
+  }
+
+  it("children keeps siblings inside a nested list after a mount hook moves an item") {
+    checkSiblingPlacement(None)
+  }
+
+  private def checkSiblingPlacement(minimizeDiff: Option[Boolean]): Unit = {
+    val tracker = createEventTracker()
+    val host = div()
+    val e = tracker.createSpan("E", onMountCallback(ctx => host.amend(ctx.thisNode)))
+    val f = tracker.createSpan("F")
+    tracker.clear()
+    val items = new EventBus[List[HtmlElement]]
+    val inner = minimizeDiff match {
+      case None => children <-- items.events
+      case Some(diff) => children.command <-- items.events.map(CollectionCommand.ReplaceAll(_, diff))
+    }
+    host.amend(children <-- Val(List(inner)), "end")
+    mount(host)
+
+    items.emit(List(e, f))
+    tracker.assertEvents(
+      _.mounted("E"),
+      _.mounted("F")
+    ).clear()
+    expectNode(div.of(sentinel, sentinel, span of "F", sentinel, sentinel, "end", span of "E"))
+
+    // --
+
+    items.emit(Nil)
+    tracker.assertEvents(_.unmounted("F")).clear()
+    expectNode(div.of(sentinel, sentinel, sentinel, sentinel, "end", span of "E"))
+  }
+
+  it("a nested child moved by its mount hook stays active when the old list drops it") {
+    val tracker = createEventTracker()
+    val overlay = div()
+    val e = tracker.createSpan("E", onMountCallback(ctx => overlay.amend(ctx.thisNode)))
+    tracker.clear()
+    val items = Var(List[Inserter](child <-- Val(e)))
+
+    mount(div(overlay, children <-- items.signal))
+    tracker.assertEvents(_.mounted("E")).clear()
+    expectNode(div.of(div.of(span of "E"), sentinel, sentinel, sentinel, sentinel))
+
+    // --
+
+    items.set(Nil)
+    tracker.assertNoEvents.clear()
+    expectNode(div.of(div.of(span of "E"), sentinel, sentinel))
+
+    // --
+
+    unmount()
+    tracker.assertEvents(_.unmounted("E")).clear()
+  }
+
   /** Shows `host` inside a mounted root while `show` is true, to unmount / remount it. */
   private class Toggle(host: HtmlElement, rootMods: Modifier[Div]*) {
     val show: Var[Boolean] = Var(true)
