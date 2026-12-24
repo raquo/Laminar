@@ -230,6 +230,43 @@ class TextInserterSlotMoveSpec extends UnitSpec {
     }
   }
 
+  it("onMountInsert reports a slotted text inserter once on first placement") {
+    val tracker = createEventTracker()
+    val host = div(onMountInsert(_ => new Slot("prefix")(tracker.text("t", Val("hi"))).head))
+
+    withCollectedAirstreamErrors { errors =>
+      mount(host)
+      assertSlotErrors(errors, "prefix")
+    }
+    tracker.assertEvents(_.textUpdated("t", "hi")).clear()
+    expectNode(div.of(sentinel, sentinel, "hi"))
+  }
+
+  it("onMountInsert reports only the new slotted text when replacing a group on remount") {
+    val tracker = createEventTracker()
+    var first = true
+    val host = div(onMountInsert { _ =>
+      if (first) tracker.text("old", Val("old"))
+      else new Slot("prefix")(tracker.text("new", Val("new"))).head
+    })
+
+    mount(host)
+    tracker.assertEvents(_.textUpdated("old", "old")).clear()
+    expectNode(div.of(sentinel, sentinel, "old"))
+
+    // --
+
+    unmount()
+    first = false
+    withCollectedAirstreamErrors { errors =>
+      mount(host)
+      assertSlotErrors(errors, "prefix")
+      assert(errors.head.getMessage.contains("raw text node `new`"))
+    }
+    tracker.assertEvents(_.textUpdated("new", "new")).clear()
+    expectNode(div.of(sentinel, sentinel, "new"))
+  }
+
   it("a slotted `text.maybe <--` is reported each time it inserts its text node") {
     val textOptVar = Var(Option("hi"))
     val el = div()

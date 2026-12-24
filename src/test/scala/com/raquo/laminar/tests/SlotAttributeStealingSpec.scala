@@ -15,6 +15,27 @@ import com.raquo.laminar.utils.UnitSpec
   */
 class SlotAttributeStealingSpec extends UnitSpec {
 
+  it("REFERENCE: a child can override its inserter's slot on mount") {
+    checkMountSlot(useSpot = false)
+  }
+
+  it("a child rendered by onMountInsert can override its inserter's slot on mount") {
+    checkMountSlot(useSpot = true)
+  }
+
+  private def checkMountSlot(useSpot: Boolean): Unit = {
+    val tracker = createEventTracker()
+    val e = tracker.createSpan("E", onMountCallback(ctx => ctx.thisNode.amend(slot := "manual")))
+    tracker.clear()
+    val item = new Slot("prefix")(child <-- Val(e)).head
+
+    mount(if (useSpot) div(onMountInsert(_ => item)) else div(item))
+    tracker.assertEvents(_.mounted("E")).clear()
+    val expected = span.of("E", slot is "manual")
+    if (useSpot) expectNode(div.of(sentinel, sentinel, expected))
+    else expectNode(div.of(sentinel, expected))
+  }
+
   // -- User steals from Slot, Slot steals back on move (static `slot :=`) --
 
   it("slot := and a destination Slot ping-pong ownership of the slot attribute (last write wins)") {
