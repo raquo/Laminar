@@ -12,6 +12,42 @@ import com.raquo.laminar.utils.UnitSpec
   */
 class SlotRetainedContentSpec extends UnitSpec {
 
+  it("REFERENCE: a re-emitted static group keeps its snapshot after its source array changes") {
+    checkGroupSnapshot(changeSlot = false)
+  }
+
+  it("changing a static group's slot keeps its snapshot after its source array changes") {
+    checkGroupSnapshot(changeSlot = true)
+  }
+
+  private def checkGroupSnapshot(changeSlot: Boolean): Unit = {
+    val tracker = createEventTracker()
+    val a = tracker.createSpan("A")
+    val b = tracker.createSpan("B")
+    tracker.clear()
+    val nodes = Array(a)
+    val group = new Slot("prefix")(nodes).head
+    val items = Var(List[Inserter](group))
+
+    mount(div(children <-- items.signal))
+    tracker.assertEvents(_.mounted("A")).clear()
+    expectNode(div.of(sentinel, span.of("A", slot is "prefix"), sentinel))
+
+    // --
+
+    nodes(0) = b
+    items.set(List(if (changeSlot) new Slot("suffix")(group).head else group))
+    tracker.assertNoEvents.clear()
+    val expectedSlot = if (changeSlot) "suffix" else "prefix"
+    expectNode(div.of(sentinel, span.of("A", slot is expectedSlot), sentinel))
+
+    // --
+
+    items.set(Nil)
+    tracker.assertEvents(_.unmounted("A")).clear()
+    expectNode(div.of(sentinel, sentinel))
+  }
+
   it("updates a retained element when its Slot wrapper changes") {
     val tracker = createEventTracker()
     val a = tracker.createSpan("A")
