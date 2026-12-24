@@ -224,16 +224,16 @@ class RootNodeSpec extends UnitSpec {
     f.assertStillWorks()
   }
 
-  // #TODO[Bug] The root is already active when it mounts its child, so `unmount()` isn't
-  //  refused, but the child can't be unmounted properly until its mount hooks are done.
-  //  See `unmount()` scaladoc. This should either work without errors, or be refused.
-  it("unmount() from a mount hook [known bug]") {
+  // The root is already active when it mounts its child, so `unmount()` isn't
+  // refused. The child is unmounted when it's done mounting.
+  it("unmount() from a mount hook") {
     var isNested = false
     var isInDomOnMount = false
     val f = new Fixture(onMount = f => {
       isInDomOnMount = f.el.ref.parentNode == f.container
       if (isNested) {
         assertEquals(f.root.unmount(), true)
+        assertEquals(f.el.ref.parentNode, null)
       }
     })
     f.root.unmount()
@@ -243,10 +243,6 @@ class RootNodeSpec extends UnitSpec {
 
     isNested = true
     assertEquals(f.root.mount(), false)
-    // This error is misleading
-    assertUnhandledErrors(
-      "Attempting to use owner of unmounted `element`: #document > html > body > div"
-    )
     f.tracker.assertEvents(
       _.mounted("inner"), // mounted after `unmount()`
       _.unmounted("inner")
@@ -256,13 +252,83 @@ class RootNodeSpec extends UnitSpec {
     // --
 
     isNested = false
+    isInDomOnMount = false
     f.assertMounts()
-    assertEquals(isInDomOnMount, false) // should be true
+    assertEquals(isInDomOnMount, true)
 
     // --
 
     f.assertStillWorks()
     assertEquals(isInDomOnMount, true)
+  }
+
+  it("unmount() and then mount() from a mount hook") {
+    var isNested = false
+    val f = new Fixture(onMount = f => {
+      if (isNested) {
+        isNested = false
+        assertEquals(f.root.unmount(), true)
+        assertEquals(f.root.mount(), true)
+        assertEquals(f.el.ref.parentNode, f.container)
+      }
+    })
+    f.root.unmount()
+    f.tracker.clear()
+
+    // --
+
+    isNested = true
+    assertEquals(f.root.mount(), true)
+    assertUnhandledErrors()
+    f.tracker.assertEvents(_.mounted("inner")).clear() // only once
+    f.assertMounted(isFirst = false)
+
+    // --
+
+    f.assertStillWorks()
+    assertUnhandledErrors()
+  }
+
+  it("element can be rendered into another root from its own mount hook") {
+    var isNested = false
+    var maybeNewRoot: Option[RootNode] = None
+    val newContainer = dom.document.createElement("div")
+    dom.document.body.appendChild(newContainer)
+    val f = new Fixture(onMount = f => {
+      if (isNested) {
+        isNested = false
+        maybeNewRoot = Some(render(newContainer, f.el))
+      }
+    })
+    f.root.unmount()
+    f.tracker.clear()
+
+    // --
+
+    isNested = true
+    f.root.mount()
+    assertUnhandledErrors()
+    f.tracker.assertEvents(_.mounted("inner")).clear() // only once
+    val newRoot = maybeNewRoot.get
+    assertActive(newRoot.dynamicOwner)
+    assertActive(f.el.dynamicOwner)
+    expectNode(newContainer, div of (div of (span of "inner")))
+    expectNode(f.container, div of (span of "after"))
+
+    // -- The original root has no effect on the element
+
+    assertEquals(f.root.unmount(), false) // there was nothing to remove
+    assertUnhandledErrors()
+    f.tracker.assertEvents()
+    assertActive(f.el.dynamicOwner)
+    expectNode(newContainer, div of (div of (span of "inner")))
+
+    // --
+
+    assertEquals(newRoot.unmount(), true)
+    f.tracker.assertEvents(_.unmounted("inner")).clear()
+    assertInactive(f.el.dynamicOwner)
+    assertUnhandledErrors()
   }
 
   it("unmount() while the root is activating is refused") {

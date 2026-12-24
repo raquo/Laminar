@@ -84,11 +84,9 @@ class RootNode(
   /** Note: If this root is already unmounted, or is currently unmounting, this does
     * nothing, except send an error to Airstream's unhandled errors.
     *
-    * #TODO[Bug] Don't call this from a mount hook, or from an observer of a signal's
-    *  initial value, which runs at the same time. It usually doesn't throw there,
-    *  because child is mounted after this root is activated, but child isn't unmounted
-    *  properly: a misleading error is reported, and the next [[mount]] runs child's mount
-    *  hooks before adding it to the DOM. This is a known bug, not intended behaviour.
+    * Note: If called from a mount hook of `child`, or from an observer of a signal's initial
+    * value, which runs at the same time, `child` is only unmounted after the rest of its
+    * mount hooks are done. It's removed from the DOM right away.
     *
     * @throws Exception if called while this root is activating.
     *

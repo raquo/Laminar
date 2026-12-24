@@ -405,6 +405,8 @@ class LifecycleErrorsSpec extends LifecycleSpec {
     }
   }
 
+  // #TODO[Bug] This pins a known bug: on the third mount, we should not show content that
+  //  belongs to the previous mount.
   it("onMountInsert callback that throws keeps the previous content, if any") {
     val tracker = createEventTracker()
     var shouldThrow = true

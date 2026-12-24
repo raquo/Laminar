@@ -142,9 +142,8 @@ class LifecycleReentrancySpec extends LifecycleSpec {
 
   // -- Changing the parent's children from a child's hook, while it's (un)mounting --
 
-  // #Note: Moving to an element that is already mounted, from own mount hook, is not
-  //  covered. That's a known Airstream bug: the element ends up in its new place, but
-  //  unmounted.
+  // #Note: For moving to an element that is already mounted, from own mount hook, see
+  //  "Moving an element to a mounted element from its own mount hook" below.
 
   it("first child moves itself and the next child to an element that mounts later") {
     val tracker = createEventTracker()
@@ -1026,6 +1025,8 @@ class LifecycleReentrancySpec extends LifecycleSpec {
 
   // -- Deactivating a DetachedRoot while it's activating --
 
+  // #Note: Not a final decision, see the DetachedRoot test with a signal observer below.
+
   for (isOneTimeHook <- List(false, true)) {
     val suffix = if (isOneTimeHook) " that kills its own subscription first" else ""
 
@@ -1158,9 +1159,8 @@ class LifecycleReentrancySpec extends LifecycleSpec {
       }
     }
 
-    // #TODO[Bug] This should either work without errors, or be refused. See
-    //  `RootNode.unmount()` scaladoc, and the mount hook test in `RootNodeSpec`.
-    it(s"[known bug] unmounting the root from its element's signal observer causes an error, $suffix") {
+    // See also the mount hook test in `RootNodeSpec`.
+    it(s"root can be unmounted from its element's signal observer, $suffix") {
       var isInDomOnMount = false
       val f = new SelfUnmountFixture(isFirst)(_ => assertEquals(root.unmount(), true))
       f.el.amend(onMountCallback(ctx => isInDomOnMount = ctx.thisNode.ref.parentNode != null))
@@ -1172,9 +1172,7 @@ class LifecycleReentrancySpec extends LifecycleSpec {
 
       withClue("mount:") {
         assertEquals(root.mount(), false)
-        assertUnhandledErrors(
-          "Attempting to use owner of unmounted `element`: #document > html > body > div#app-container"
-        )
+        assertUnhandledErrors()
         f.assertMountEvents(isUnmounted = true)
         f.assertActive(false)
         assertEquals(f.el.ref.parentNode, null)
@@ -1182,8 +1180,9 @@ class LifecycleReentrancySpec extends LifecycleSpec {
 
       withClue("mount again, without unmounting:") {
         f.isAllowed.set(true)
+        isInDomOnMount = false
         assertEquals(root.mount(), true)
-        assertEquals(isInDomOnMount, false) // should be true
+        assertEquals(isInDomOnMount, true)
         f.tracker.assertEvents(_.mounted("inner")).clear()
         f.assertActive(true)
         expectNode(div of ("el", span of "inner"))
@@ -1258,10 +1257,7 @@ class LifecycleReentrancySpec extends LifecycleSpec {
       }
     }
 
-    // This is an Airstream bug: `TransferableSubscription` can't properly change its owner
-    // while `setOwner` is activating it. The element should be unmounted, like when it's
-    // mounted together with its parent.
-    it(s"[known bug] element that moves itself to an unmounted element from its signal observer, $suffix, when mounting in a mounted parent, stays mounted") {
+    it(s"element can move itself to an unmounted element from its signal observer, $suffix, when mounting in a mounted parent") {
       val storage = div()
       val parent = div()
       val f = new SelfUnmountFixture(isFirst)(el => {
@@ -1271,8 +1267,8 @@ class LifecycleReentrancySpec extends LifecycleSpec {
 
       withClue("add to parent:") {
         parent.amend(f.el)
-        f.assertMountEvents(isUnmounted = false) // should be true
-        f.assertActive(true) // should be false
+        f.assertMountEvents(isUnmounted = true)
+        f.assertActive(false)
         expectNode(div)
         expectNode(storage.ref, div of (div of ("el", span of "inner")))
         assertUnhandledErrors()
@@ -1280,10 +1276,194 @@ class LifecycleReentrancySpec extends LifecycleSpec {
 
       withClue("unmount old parent:") {
         root.unmount()
-        f.tracker.assertEvents(_.unmounted("inner")).clear() // should be no events
+        f.tracker.assertEvents()
         f.assertActive(false)
         assertUnhandledErrors()
       }
     }
+  }
+
+  // -- Moving an element to a mounted element from its own mount hook --
+  //    E.g. an element that renders itself into a modal container
+
+  for {
+    isTargetFirst <- List(true, false)
+    isParentMounted <- List(true, false)
+  } {
+    val targetSuffix = if (isTargetFirst) "before its parent" else "after its parent"
+    val parentSuffix = if (isParentMounted) "in a mounted parent" else "together with its parent"
+
+    it(s"element can move itself to an element $targetSuffix from its own mount hook, when mounting $parentSuffix") {
+      val tracker = createEventTracker()
+      val bus = new EventBus[Int]
+      val target = div("target")
+      val inner = tracker.createSpan("inner", tracker.receive("inner", bus.events))
+      val el = div(
+        "el",
+        onMountCallback { ctx =>
+          tracker.logRaw("move")
+          val _ = target.amend(ctx.thisNode)
+        },
+        inner
+      )
+      val parent = div("parent")
+      tracker.clear()
+
+      def assertActive(isActive: Boolean): Unit = {
+        assertEquals(ReactiveElement.isActive(el), isActive)
+        bus.emit(1)
+        if (isActive) {
+          tracker.assertEvents(_.received("inner", 1)).clear()
+        } else {
+          tracker.assertEvents()
+        }
+      }
+
+      withClue("mount:") {
+        if (!isParentMounted) parent.amend(el)
+        mount(if (isTargetFirst) div(target, parent) else div(parent, target))
+        if (isParentMounted) {
+          tracker.assertEvents()
+          parent.amend(el)
+        }
+        if (isTargetFirst || isParentMounted) {
+          // Mounted only once, and not unmounted
+          tracker.assertEvents(_.rawEvent("move"), _.mounted("inner")).clear()
+        } else {
+          // `target` is not mounted yet when we move `el` into it, so `el` is unmounted, and
+          // then it's mounted again, together with `target`. The second move does nothing.
+          tracker.assertEvents(
+            _.rawEvent("move"),
+            _.mounted("inner"),
+            _.unmounted("inner"),
+            _.rawEvent("move"),
+            _.mounted("inner")
+          ).clear()
+        }
+        assertActive(true)
+        expectNode(target.ref, div of ("target", div of ("el", span of "inner")))
+        expectNode(parent.ref, div of "parent")
+        assertUnhandledErrors()
+      }
+
+      withClue("unmount:") {
+        assertEquals(root.unmount(), true)
+        tracker.assertEvents(_.unmounted("inner")).clear()
+        assertActive(false)
+        assertUnhandledErrors()
+      }
+
+      withClue("mount again:") {
+        assertEquals(root.mount(), true)
+        tracker.assertEvents(_.rawEvent("move"), _.mounted("inner")).clear()
+        assertActive(true)
+        assertUnhandledErrors()
+      }
+    }
+  }
+
+  // -- Child's mount hook changes the element's parents --
+
+  it("element moves its parent to a mounted element from its own mount hook") {
+    val tracker = createEventTracker()
+    val target = div("target")
+    lazy val parent: Div = tracker.createDiv("parent", el, tracker.createSpan("last"))
+    lazy val el: Div = tracker.createDiv("el", onMountCallback { _ =>
+      val _ = target.amend(parent)
+    })
+    val oldPlace = div(parent)
+    tracker.clear()
+
+    withClue("mount:") {
+      mount(div(target, oldPlace))
+      // Mounted only once, and not unmounted
+      tracker.assertEvents(
+        _.mounted("parent"),
+        _.mounted("el"),
+        _.mounted("last")
+      ).clear()
+      assertEquals(ReactiveElement.isActive(parent), true)
+      assertEquals(ReactiveElement.isActive(el), true)
+      expectNode(
+        div.of(div.of("target", div.of("parent", div of "el", span of "last")), div)
+      )
+      assertUnhandledErrors()
+    }
+
+    withClue("unmount:") {
+      unmount()
+      tracker.assertEvents(
+        _.unmounted("parent"),
+        _.unmounted("el"),
+        _.unmounted("last")
+      ).clear()
+      assertUnhandledErrors()
+    }
+  }
+
+  for (isParentMounted <- List(true, false)) {
+    val suffix = if (isParentMounted) "in a mounted parent" else "together with its parent"
+
+    it(s"element hides its parent from its own mount hook, when mounting $suffix") {
+      val tracker = createEventTracker()
+      val isShown = Var(true)
+      val el = tracker.createDiv("el", onMountCallback(_ => isShown.set(false)))
+      val parent = tracker.createDiv("parent")
+      if (!isParentMounted) parent.amend(el)
+      val last = tracker.createSpan("last")
+      parent.amend(last)
+      tracker.clear()
+
+      mount(div(child.maybe <-- isShown.signal.map(if (_) Some(parent) else None)))
+      if (isParentMounted) {
+        tracker.assertEvents(_.mounted("parent"), _.mounted("last")).clear()
+        parent.amend(el)
+        tracker.assertEvents(
+          _.mounted("el"),
+          _.unmounted("parent"),
+          _.unmounted("last"),
+          _.unmounted("el")
+        )
+      } else {
+        // The parent is only unmounted when it's done mounting
+        tracker.assertEvents(
+          _.mounted("parent"),
+          _.mounted("el"),
+          _.mounted("last"),
+          _.unmounted("parent"),
+          _.unmounted("el"),
+          _.unmounted("last")
+        )
+      }
+      assertEquals(ReactiveElement.isActive(parent), false)
+      assertEquals(ReactiveElement.isActive(el), false)
+      expectNode(div of (sentinel, emptyCommentNode))
+      assertUnhandledErrors()
+    }
+  }
+
+  it("element unmounts the root from its own mount hook, when it's added to a mounted parent") {
+    val tracker = createEventTracker()
+    val parent = tracker.createDiv("parent")
+    mount(parent)
+    val el = tracker.createDiv(
+      "el",
+      onMountCallback(_ => assertEquals(root.unmount(), true)),
+      tracker.createSpan("inner")
+    )
+    tracker.clear()
+
+    parent.amend(el)
+    tracker.assertEvents(
+      _.mounted("el"),
+      _.unmounted("parent"),
+      _.mounted("inner"), // `el` is only unmounted when it's done mounting
+      _.unmounted("el"),
+      _.unmounted("inner")
+    ).clear()
+    assertEquals(ReactiveElement.isActive(parent), false)
+    assertEquals(ReactiveElement.isActive(el), false)
+    assertEquals(parent.ref.parentNode, null)
+    assertUnhandledErrors()
   }
 }
